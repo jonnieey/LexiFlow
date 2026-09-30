@@ -16,7 +16,8 @@ logger = logging.getLogger(__name__)
 
 
 CONFIG_APP_NAME = "lexiflow"
-DATA_APP_NAME = "transcriptor"
+DATA_APP_NAME = "lexiflow"
+LEGACY_APP_NAME = "transcriptor"
 CONFIG_FILE_NAME = "config.yaml"
 
 DEFAULT_CONFIG = {
@@ -135,7 +136,7 @@ class ConfigManager:
 
 
 def _legacy_transcriptor_config() -> Path:
-    return Path(user_config_dir(DATA_APP_NAME)) / CONFIG_FILE_NAME
+    return Path(user_config_dir(LEGACY_APP_NAME)) / CONFIG_FILE_NAME
 
 
 def _legacy_legatoflow_config() -> Path:

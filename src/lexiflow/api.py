@@ -16,7 +16,18 @@ from sqlalchemy.sql.selectable import Select
 from lexiflow.database import Database
 from lexiflow.models import Client, Job, Rate
 
-DB_FILE_NAME = "transcriptor.db"
+DB_FILE_NAME = "lexiflow.db"
+LEGACY_DB_FILE_NAME = "transcriptor.db"
+
+
+def resolve_db_file(base_dir: Path | str) -> Path:
+    """lexiflow.db, or the pre-rename transcriptor.db if only that exists."""
+    base_dir = Path(base_dir)
+    db_file = base_dir / DB_FILE_NAME
+    legacy = base_dir / LEGACY_DB_FILE_NAME
+    if not db_file.exists() and legacy.exists():
+        return legacy
+    return db_file
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +42,7 @@ class API:
         base_dir.mkdir(parents=True, exist_ok=True)
 
         self.base_dir = base_dir
-        self.db = Database(db_file=f"{base_dir}/{DB_FILE_NAME}")
+        self.db = Database(db_file=str(resolve_db_file(base_dir)))
         self._session_factory = sessionmaker(
             self.db.engine, expire_on_commit=False
         )

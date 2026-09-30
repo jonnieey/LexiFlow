@@ -27,7 +27,7 @@ def backup_obj(test_base_dir):
     # Setup
     backup = Backup(base_dir=test_base_dir)
     # Create a dummy db file
-    (test_base_dir / "transcriptor.db").touch()
+    (test_base_dir / "lexiflow.db").touch()
     yield backup
     # Teardown - clean up backups
     shutil.rmtree(backup.backup_dir, ignore_errors=True)
@@ -38,20 +38,20 @@ def test_initialization(backup_obj, test_base_dir):
     assert backup_obj.base_dir == test_base_dir
     assert backup_obj.backup_dir == test_base_dir / "backups"
     assert backup_obj.backup_dir.exists()
-    assert backup_obj.db_file == test_base_dir / "transcriptor.db"
+    assert backup_obj.db_file == test_base_dir / "lexiflow.db"
 
 
 def test_create_backup(backup_obj):
     backup_path = backup_obj.create_backup()
     assert backup_path.exists()
     assert tarfile.is_tarfile(backup_path)
-    assert "transcriptor-" in backup_path.name
+    assert "lexiflow-" in backup_path.name
     assert backup_path.name.endswith(".tar.gz")
 
     # Verify content
     with tarfile.open(backup_path, "r:gz") as tar:
         names = tar.getnames()
-        assert "transcriptor.db" in names
+        assert "lexiflow.db" in names
 
 
 def test_create_backup_custom_name(backup_obj):
@@ -63,7 +63,7 @@ def test_create_backup_custom_name(backup_obj):
 
 def test_create_backup_no_db(backup_obj, test_base_dir):
     # Remove db file temporarily
-    db_file = test_base_dir / "transcriptor.db"
+    db_file = test_base_dir / "lexiflow.db"
     if db_file.exists():
         db_file.unlink()
 
@@ -92,15 +92,15 @@ def test_get_last_backup_time(backup_obj):
 
 def test_get_last_backup_time_invalid_files(backup_obj):
     # Create invalid backup file
-    (backup_obj.backup_dir / "transcriptor-invalid.tar.gz").touch()
+    (backup_obj.backup_dir / "lexiflow-invalid.tar.gz").touch()
     # Should handle gracefully (return None or ignore)
     # If it's the only file, it might try to parse and fail, returning None?
     # Logic: sorted reverse. If invalid file is named such that it comes first?
-    # "transcriptor-invalid" vs "transcriptor-2023..."
+    # "lexiflow-invalid" vs "lexiflow-2023..."
     # "i" > "2". So invalid comes first.
 
     # Clear valid backups first
-    for f in backup_obj.backup_dir.glob("transcriptor-*.tar.gz"):
+    for f in backup_obj.backup_dir.glob("lexiflow-*.tar.gz"):
         if "invalid" not in f.name:
             f.unlink()
 
@@ -130,8 +130,8 @@ def test_list_backups(backup_obj):
     for f in backup_obj.backup_dir.glob("*"):
         f.unlink()
 
-    backup_obj.create_backup(backup_name="transcriptor-backup1.tar.gz")
-    backup_obj.create_backup(backup_name="transcriptor-backup2.tar.gz")
+    backup_obj.create_backup(backup_name="lexiflow-backup1.tar.gz")
+    backup_obj.create_backup(backup_name="lexiflow-backup2.tar.gz")
 
     backups = backup_obj.list_backups()
     assert len(backups) == 2
@@ -150,7 +150,7 @@ def test_cleanup_old_backups(backup_obj):
         timestamp = (datetime.now() - timedelta(minutes=5 - i)).strftime(
             "%Y%m%d%H%M%S"
         )
-        (backup_obj.backup_dir / f"transcriptor-{timestamp}.tar.gz").touch()
+        (backup_obj.backup_dir / f"lexiflow-{timestamp}.tar.gz").touch()
 
     assert len(backup_obj.list_backups()) == 5
 
@@ -165,7 +165,7 @@ def test_cleanup_old_backups(backup_obj):
 
 def test_restore_backup(backup_obj, test_base_dir):
     # Setup: create a backup with a specific file inside
-    db_file = test_base_dir / "transcriptor.db"
+    db_file = test_base_dir / "lexiflow.db"
     db_file.write_text("original content")
 
     backup_path = backup_obj.create_backup()
@@ -202,3 +202,39 @@ def test_restore_backup_rejects_path_traversal(backup_obj, test_base_dir):
         backup_obj.restore_backup(malicious_path)
 
     assert not (test_base_dir.parent / "evil.txt").exists()
+
+
+# --- legacy (pre-rename) Transcriptor backups ---------------------------
+
+
+def _legacy_backup(backup_dir: Path, stamp: str, content: bytes = b"old") -> Path:
+    import io
+
+    path = backup_dir / f"transcriptor-{stamp}.tar.gz"
+    with tarfile.open(path, "w:gz") as tar:
+        info = tarfile.TarInfo(name="transcriptor.db")
+        info.size = len(content)
+        tar.addfile(info, io.BytesIO(content))
+    return path
+
+
+def test_list_backups_includes_legacy_sorted_by_timestamp(backup_obj):
+    for f in backup_obj.backup_dir.glob("*"):
+        f.unlink()
+    new = backup_obj.create_backup(backup_name="lexiflow-20250101000000.tar.gz")
+    old = _legacy_backup(backup_obj.backup_dir, "20240101000000")
+    newest_legacy = _legacy_backup(backup_obj.backup_dir, "20260101000000")
+
+    assert backup_obj.list_backups() == [old, new, newest_legacy]
+    assert backup_obj.get_last_backup_time() == datetime(2026, 1, 1)
+
+
+def test_restore_legacy_backup_writes_current_db_file(backup_obj, test_base_dir):
+    db_file = test_base_dir / "lexiflow.db"
+    db_file.write_text("current")
+    legacy = _legacy_backup(backup_obj.backup_dir, "20240101000000", b"legacy")
+
+    backup_obj.restore_backup(legacy)
+
+    assert db_file.read_text() == "legacy"
+    assert not (test_base_dir / "transcriptor.db").exists()

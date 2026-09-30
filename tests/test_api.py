@@ -11,7 +11,7 @@ from lexiflow.models import Client, Job
 
 # Constants for testing
 TEST_BASE_DIR = Path(__file__).parent / "test_data"
-DB_FILE_NAME = "transcriptor.db"
+DB_FILE_NAME = "lexiflow.db"
 
 
 @pytest.fixture(scope="module")
@@ -692,3 +692,18 @@ def test_delete_clients_guards_against_failed_statement(api):
 def test_delete_jobs_guards_against_failed_statement(api):
     result = api.delete_jobs(conditions={"id": [("bad_op", 1)]})
     assert result == []
+
+
+def test_db_file_is_lexiflow_db(tmp_path):
+    from lexiflow.api import resolve_db_file
+
+    assert resolve_db_file(tmp_path) == tmp_path / "lexiflow.db"
+
+
+def test_db_file_falls_back_to_legacy_transcriptor_db(tmp_path):
+    from lexiflow.api import resolve_db_file
+
+    (tmp_path / "transcriptor.db").touch()
+    assert resolve_db_file(tmp_path) == tmp_path / "transcriptor.db"
+    (tmp_path / "lexiflow.db").touch()
+    assert resolve_db_file(tmp_path) == tmp_path / "lexiflow.db"

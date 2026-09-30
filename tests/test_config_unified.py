@@ -55,6 +55,19 @@ def test_default_config_path_is_lexiflow_yaml(monkeypatch, tmp_path):
     assert cfg.default_config_path() == tmp_path / "lexiflow" / "config.yaml"
 
 
+def test_default_data_dir_is_lexiflow():
+    assert Path(cfg.DEFAULT_CONFIG["base_dir"]).name == "lexiflow"
+
+
+def test_legacy_config_still_read_from_transcriptor_dir(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+
+    assert (
+        cfg._legacy_transcriptor_config()
+        == tmp_path / "transcriptor" / "config.yaml"
+    )
+
+
 def test_transcriptor_uses_unified_config_path(monkeypatch, tmp_path):
     from lexiflow.base import LexiFlow
 
