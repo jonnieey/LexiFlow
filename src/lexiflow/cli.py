@@ -559,7 +559,7 @@ process_parser.add_argument(
 
 
 class TranscriptorCMD(cmd2.Cmd):
-    prompt = "(trans5) "
+    prompt = "(lexiflow) "
 
     def __init__(self, app: None = None, history=True, alias=True):
         self.app = app or Transcriptor()
@@ -608,9 +608,9 @@ class TranscriptorCMD(cmd2.Cmd):
 
         backend = PDFRenderer.get_default_backend()
         if backend:
-            self.prompt = f"(trans5 [{backend}]) "
+            self.prompt = f"(lexiflow [{backend}]) "
         else:
-            self.prompt = "(trans5 [auto]) "
+            self.prompt = "(lexiflow [auto]) "
 
     @property
     def pdf_backend(self) -> str:

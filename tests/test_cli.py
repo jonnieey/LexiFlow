@@ -1986,3 +1986,8 @@ def test_prompt_pick_provider_invalid_selection(cli_app):
 
     assert result is None
     cli_app.poutput.assert_called_with("Invalid selection.")
+
+
+def test_prompt_uses_lexiflow_name(cli_app):
+    assert cli_app.prompt.startswith("(lexiflow")
+    assert "trans5" not in cli_app.prompt
