@@ -13,7 +13,7 @@ import cmd2
 from prompt_toolkit import prompt
 from prompt_toolkit.styles import Style
 
-from lexiflow.base import Transcriptor
+from lexiflow.base import LexiFlow
 from lexiflow.config import (
     DEFAULT_AI_API_KEY_ENV,
     SECRET_KEYS,
@@ -37,7 +37,7 @@ from lexiflow.utils import (
     yes_no_validator,
 )
 from lexiflow.utils.docx_utils import generate_cutoff_list_from_docx
-from lexiflow.view import TranscriptorView
+from lexiflow.view import LexiFlowView
 
 style = Style.from_dict(
     {
@@ -47,7 +47,7 @@ style = Style.from_dict(
     }
 )
 
-base_parser = cmd2.Cmd2ArgumentParser(description="Transcriptor CLI")
+base_parser = cmd2.Cmd2ArgumentParser(description="LexiFlow CLI")
 base_subparsers = base_parser.add_subparsers(
     title="subcommands", help="subcommand help"
 )
@@ -558,11 +558,11 @@ process_parser.add_argument(
 )
 
 
-class TranscriptorCMD(cmd2.Cmd):
+class LexiFlowCMD(cmd2.Cmd):
     prompt = "(lexiflow) "
 
     def __init__(self, app: None = None, history=True, alias=True):
-        self.app = app or Transcriptor()
+        self.app = app or LexiFlow()
 
         history_file = (
             self.app.base_dir.joinpath(".history") if history else None
@@ -679,7 +679,7 @@ class TranscriptorCMD(cmd2.Cmd):
            show config
         """
         config = self.app.config
-        TranscriptorView().print_table(config.__dict__, title="Configuration")
+        LexiFlowView().print_table(config.__dict__, title="Configuration")
 
     show_config_parser.set_defaults(func=show_config)
 
@@ -690,7 +690,7 @@ class TranscriptorCMD(cmd2.Cmd):
            show profile
         """
         if profile := self.app.profile:
-            TranscriptorView().print_table(profile.__dict__, title="Profile")
+            LexiFlowView().print_table(profile.__dict__, title="Profile")
 
     show_profile_parser.set_defaults(func=show_profile)
 
@@ -710,7 +710,7 @@ class TranscriptorCMD(cmd2.Cmd):
                 clients = self.app.api.get_clients()
         else:
             clients = self.app.api.get_clients()
-        TranscriptorView().print_table(
+        LexiFlowView().print_table(
             clients, orientation="horizontal", title="Clients"
         )
 
@@ -724,7 +724,7 @@ class TranscriptorCMD(cmd2.Cmd):
             rates = self.app.api.get_rates(conditions=conditions)
         else:
             rates = self.app.api.get_rates()
-        TranscriptorView().print_table(
+        LexiFlowView().print_table(
             rates,
             orientation="horizontal",
             title="Rates",
@@ -747,7 +747,7 @@ class TranscriptorCMD(cmd2.Cmd):
                     conditions={"status": [("=", "Pending")]}
                 )
 
-        TranscriptorView().print_table(
+        LexiFlowView().print_table(
             jobs,
             orientation="horizontal",
             title="Jobs",
@@ -759,7 +759,7 @@ class TranscriptorCMD(cmd2.Cmd):
     def show_cutoffs(self, args: Namespace):
         cutoffs = self.app.load_cutoffs(as_str=True, year=args.year)
         formatted_cutoffs = [[str(i)] + row for i, row in enumerate(cutoffs)]
-        TranscriptorView().print_table(
+        LexiFlowView().print_table(
             formatted_cutoffs, orientation="horizontal", title="Cutoffs"
         )
 
@@ -990,7 +990,7 @@ class TranscriptorCMD(cmd2.Cmd):
                 for idx, row in enumerate(cutoffs)
             ]
 
-            TranscriptorView().print_table(cutoffs, orientation="horizontal")
+            LexiFlowView().print_table(cutoffs, orientation="horizontal")
 
             message = [
                 ("class:prompt", "select deposit date. Use index number:"),
@@ -1393,7 +1393,7 @@ class TranscriptorCMD(cmd2.Cmd):
                 for idx, row in enumerate(cutoffs)
             ]
 
-            TranscriptorView().print_table(cutoffs, orientation="horizontal")
+            LexiFlowView().print_table(cutoffs, orientation="horizontal")
 
             message = [
                 ("class:prompt", "select deposit date. Use index number:"),
@@ -1493,14 +1493,14 @@ class TranscriptorCMD(cmd2.Cmd):
         if args.markdown:
             md = self.app.to_md(html)
 
-            TranscriptorView().console.print(md)
+            LexiFlowView().console.print(md)
 
         else:
             title = f"Jobs for {client_name}"
             if args.summary:
                 title = f"Summary Invoice for {client_name}"
 
-            TranscriptorView().print_table(
+            LexiFlowView().print_table(
                 invoice_jobs,
                 orientation="horizontal",
                 title=title,
@@ -1796,7 +1796,7 @@ class TranscriptorCMD(cmd2.Cmd):
         except ValueError as e:
             self.poutput(str(e))
             return
-        # Same file as the Transcriptor config: reload so a later
+        # Same file as the LexiFlow config: reload so a later
         # save_config() doesn't overwrite this value with stale data.
         if Path(config_manager.config_file) == Path(self.app.CONFIG_FILE):
             self.app.config = self.app._load_config()
@@ -2281,7 +2281,7 @@ class TranscriptorCMD(cmd2.Cmd):
 
 
 def main(argv=None):
-    c = TranscriptorCMD()
+    c = LexiFlowCMD()
 
     if argv:
         alias_script = c.app.CONFIG_DIR.joinpath(".cmd2rc")

@@ -3,12 +3,12 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from lexiflow.view import TranscriptorView
+from lexiflow.view import LexiFlowView
 
 
 @pytest.fixture
 def view():
-    return TranscriptorView()
+    return LexiFlowView()
 
 
 class TestViewGeneration:

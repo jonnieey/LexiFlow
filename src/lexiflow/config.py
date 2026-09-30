@@ -147,7 +147,7 @@ def migrate_legacy_configs(
     transcriptor_file: Optional[Path] = None,
     legatoflow_file: Optional[Path] = None,
 ) -> bool:
-    """One-time merge of the Transcriptor YAML and LegatoFlow JSON configs.
+    """One-time merge of the legacy Transcriptor YAML and LegatoFlow JSON configs.
 
     Only runs when the unified file does not exist yet. Secrets in the
     LegatoFlow file are not copied; the user is told to export them.

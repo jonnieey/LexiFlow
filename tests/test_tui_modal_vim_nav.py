@@ -27,10 +27,10 @@ def isolated_app(tmp_path, monkeypatch):
         base_module.DEFAULT_CONFIG, "base_dir", str(tmp_path / "data")
     )
 
-    from lexiflow.tui import TranscriptorTUI
+    from lexiflow.tui import LexiFlowTUI
 
-    app = TranscriptorTUI()
-    assert str(app.transcriptor.base_dir) == str(tmp_path / "data")
+    app = LexiFlowTUI()
+    assert str(app.lexiflow.base_dir) == str(tmp_path / "data")
     return app
 
 

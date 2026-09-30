@@ -48,14 +48,14 @@ from lexiflow.config import DEFAULT_CONFIG, default_config_path
 logger = logging.getLogger(__name__)
 
 
-class Transcriptor:
+class LexiFlow:
     def __init__(
         self,
         api: Optional[API] = None,
         config: Optional[Config] = None,
         config_file: Optional[Union[str, Path]] = None,
     ) -> None:
-        """Initialize Transcriptor with optional configuration.
+        """Initialize LexiFlow with optional configuration.
 
         Args:
             api: Optional API instance to use
@@ -1154,4 +1154,4 @@ class Transcriptor:
 
 
 if __name__ == "__main__":
-    trans5 = Transcriptor()
+    lexiflow_app = LexiFlow()

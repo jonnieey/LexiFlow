@@ -31,7 +31,7 @@ from textual.widgets import (
     TextArea,
 )
 
-from lexiflow.base import Transcriptor
+from lexiflow.base import LexiFlow
 from lexiflow.extractor import MetadataExtractor, fill_template
 from lexiflow.pdf import BACKEND_PRIORITY, PDFRenderer, not_installed_message
 from lexiflow.utils import (
@@ -316,7 +316,7 @@ class BaseTable(Container):
             event.column_key,
             self._sort_toggles,
             parse_date=lambda s: std(
-                s, self.app.transcriptor.config.date_format
+                s, self.app.lexiflow.config.date_format
             ),
         )
 
@@ -651,7 +651,7 @@ class Dashboard(BaseTable):
         table.clear(columns=True)
         table.expand = True
         table.zebra_stripes = True
-        config = self.app.transcriptor.config
+        config = self.app.lexiflow.config
         rate = get_rate(config)
         suffix = _currency_suffix(config, rate)
         table.add_columns(
@@ -669,7 +669,7 @@ class Dashboard(BaseTable):
             ("Transcription", "transcription"),
         )
 
-        jobs = self.app.transcriptor.api.get_jobs(
+        jobs = self.app.lexiflow.api.get_jobs(
             conditions={"status": [("=", "Pending")]}
         )
         jobs = self.filter_rows(jobs)
@@ -718,7 +718,7 @@ class Dashboard(BaseTable):
             self.notify("No job selected!", severity="error")
             return
         job_id = self.selected_items[0]
-        jobs = self.app.transcriptor.api.get_jobs(
+        jobs = self.app.lexiflow.api.get_jobs(
             conditions={"id": [("=", job_id)]}
         )
         if jobs:
@@ -739,7 +739,7 @@ class Dashboard(BaseTable):
             self.notify("No job selected!", severity="error")
             return
         job_id = self.selected_items[0]
-        jobs = self.app.transcriptor.api.get_jobs(
+        jobs = self.app.lexiflow.api.get_jobs(
             conditions={"id": [("=", job_id)]}
         )
         if jobs:
@@ -763,7 +763,7 @@ class Dashboard(BaseTable):
         job_id = self.selected_items[0]
 
         try:
-            transcript_path = self.app.transcriptor.get_transcript_path(
+            transcript_path = self.app.lexiflow.get_transcript_path(
                 job_id
             )
         except ValueError:
@@ -773,7 +773,7 @@ class Dashboard(BaseTable):
             return
 
         try:
-            status = await self.app.transcriptor.poll_transcription_status(
+            status = await self.app.lexiflow.poll_transcription_status(
                 job_id
             )
         except Exception as e:
@@ -794,7 +794,7 @@ class Dashboard(BaseTable):
             return
 
         try:
-            transcript_path = await self.app.transcriptor.fetch_transcript(
+            transcript_path = await self.app.lexiflow.fetch_transcript(
                 job_id
             )
         except Exception as e:
@@ -901,7 +901,7 @@ class JobsTable(BaseTable):
         table = self.get_table()
         table.clear(columns=True)
         table.zebra_stripes = True
-        config = self.app.transcriptor.config
+        config = self.app.lexiflow.config
         rate = get_rate(config)
         suffix = _currency_suffix(config, rate)
         table.add_columns(
@@ -919,7 +919,7 @@ class JobsTable(BaseTable):
         )
 
         # Load jobs
-        jobs = self.app.transcriptor.api.get_jobs()
+        jobs = self.app.lexiflow.api.get_jobs()
         jobs = self.filter_rows(jobs)
         self.data = jobs
         self.selected_items = []
@@ -968,7 +968,7 @@ class JobsTable(BaseTable):
             return
 
         job_id = self.selected_items[0]
-        jobs = self.app.transcriptor.api.get_jobs(
+        jobs = self.app.lexiflow.api.get_jobs(
             conditions={"id": [("=", job_id)]}
         )
         if jobs:
@@ -986,7 +986,7 @@ class JobsTable(BaseTable):
             return
 
         job_id = self.selected_items[0]
-        jobs = self.app.transcriptor.api.get_jobs(
+        jobs = self.app.lexiflow.api.get_jobs(
             conditions={"id": [("=", job_id)]}
         )
         if jobs:
@@ -1033,7 +1033,7 @@ class JobsTable(BaseTable):
         client_name = selected[0].get("client_name")
         if not client_name:
             try:
-                clients = self.app.transcriptor.api.get_clients(
+                clients = self.app.lexiflow.api.get_clients(
                     conditions={"id": [("=", client_id)]}
                 )
                 client_name = clients[0]["name"] if clients else "Unknown"
@@ -1049,7 +1049,7 @@ class JobsTable(BaseTable):
             return
 
         try:
-            html, _ = self.app.transcriptor.generate_invoice(selected)
+            html, _ = self.app.lexiflow.generate_invoice(selected)
         except Exception as e:
             self.notify(
                 f"Error generating invoice: {str(e)}", severity="error"
@@ -1070,7 +1070,7 @@ class JobsTable(BaseTable):
         job_id = self.selected_items[0]
 
         try:
-            transcript_path = self.app.transcriptor.get_transcript_path(
+            transcript_path = self.app.lexiflow.get_transcript_path(
                 job_id
             )
         except ValueError:
@@ -1080,7 +1080,7 @@ class JobsTable(BaseTable):
             return
 
         try:
-            status = await self.app.transcriptor.poll_transcription_status(
+            status = await self.app.lexiflow.poll_transcription_status(
                 job_id
             )
         except Exception as e:
@@ -1101,7 +1101,7 @@ class JobsTable(BaseTable):
             return
 
         try:
-            transcript_path = await self.app.transcriptor.fetch_transcript(
+            transcript_path = await self.app.lexiflow.fetch_transcript(
                 job_id
             )
         except Exception as e:
@@ -1192,7 +1192,7 @@ class JobContextMenu(BaseContextMenu):
 
             def check_confirm(confirm):
                 if confirm:
-                    self.app.transcriptor.delete_jobs(
+                    self.app.lexiflow.delete_jobs(
                         conditions={"id": [("=", job_id)]}
                     )
                     self.app.notify("Job deleted successfully!")
@@ -1434,7 +1434,7 @@ class DocumentProcessingScreen(VimModalMixin, ModalScreen):
             if existing is not None:
                 vocabulary = process_metadata_to_vocabulary(existing)
         job_id = self.job_data.get("id")
-        external_id = await self.app.transcriptor.submit_transcription(
+        external_id = await self.app.lexiflow.submit_transcription(
             job_id, provider, additional_vocabulary=vocabulary
         )
         self.job_data["provider"] = provider
@@ -1463,7 +1463,7 @@ class DocumentProcessingScreen(VimModalMixin, ModalScreen):
         await asyncio.to_thread(fill_template, template, metadata, None)
         vocabulary = process_metadata_to_vocabulary(metadata)
         job_id = self.job_data.get("id")
-        external_id = await self.app.transcriptor.submit_transcription(
+        external_id = await self.app.lexiflow.submit_transcription(
             job_id, provider, additional_vocabulary=vocabulary
         )
         self.job_data["provider"] = provider
@@ -1475,7 +1475,7 @@ class DocumentProcessingScreen(VimModalMixin, ModalScreen):
     async def do_poll(self) -> Optional[str]:
         """Poll transcription status for this job. Raises on error."""
         job_id = self.job_data.get("id")
-        status = await self.app.transcriptor.poll_transcription_status(
+        status = await self.app.lexiflow.poll_transcription_status(
             job_id
         )
         self.job_data["transcription_last_polled_at"] = (
@@ -1489,7 +1489,7 @@ class DocumentProcessingScreen(VimModalMixin, ModalScreen):
     async def do_fetch(self) -> Path:
         """Fetch the transcript for this job. Raises on error."""
         job_id = self.job_data.get("id")
-        transcript_path = await self.app.transcriptor.fetch_transcript(
+        transcript_path = await self.app.lexiflow.fetch_transcript(
             job_id
         )
         self.job_data["transcription_status"] = "transcribed"
@@ -1636,7 +1636,7 @@ class DocumentProcessingScreen(VimModalMixin, ModalScreen):
     def _existing_transcript_path(self) -> Optional[Path]:
         job_id = self.job_data.get("id")
         try:
-            return self.app.transcriptor.get_transcript_path(job_id)
+            return self.app.lexiflow.get_transcript_path(job_id)
         except ValueError:
             return None
 
@@ -1711,7 +1711,7 @@ class JobEditScreen(BaseEditScreen):
         """Load client rates when screen mounts."""
         client_id = self.data.get("client_id")
         if client_id:
-            rates = self.app.transcriptor.api.get_rates(
+            rates = self.app.lexiflow.api.get_rates(
                 conditions={"client_id": [("=", client_id)]}
             )
             if rates:
@@ -1745,7 +1745,7 @@ class JobEditScreen(BaseEditScreen):
 
         client_options = [
             (f"{c['name']} (ID: {c['id']})", c["id"])
-            for c in self.app.transcriptor.api.get_clients()
+            for c in self.app.lexiflow.api.get_clients()
         ]
         try:
             client_id = int(d.get("client_id") or 0) or None
@@ -1851,7 +1851,7 @@ class JobEditScreen(BaseEditScreen):
 
         # Date validation
         if updated.get("date_submitted") and updated.get("date_received"):
-            date_format = self.app.transcriptor.config.date_format
+            date_format = self.app.lexiflow.config.date_format
             try:
                 date_submitted = datetime.strptime(
                     updated["date_submitted"], date_format
@@ -1878,7 +1878,7 @@ class JobEditScreen(BaseEditScreen):
         job_id = self.data.get("id")
         if job_id:
             conditions = {"id": [("=", job_id)]}
-            self.app.transcriptor.update_jobs(
+            self.app.lexiflow.update_jobs(
                 conditions=conditions, values=values
             )
             self.app.notify("Job updated successfully!")
@@ -1997,7 +1997,7 @@ class AddJobScreen(VimModalMixin, ModalScreen):
         step_info.update("Step 2/4: Job Information")
 
         # Get clients for selection
-        clients = self.app.transcriptor.api.get_clients()
+        clients = self.app.lexiflow.api.get_clients()
         client_options = [
             (f"{client['name']} (ID: {client['id']})", str(client["id"]))
             for client in clients
@@ -2008,7 +2008,7 @@ class AddJobScreen(VimModalMixin, ModalScreen):
         job_number = self.extract_job_number(job_file)
         date_due = self.extract_date_due(job_file)
 
-        date_format = self.app.transcriptor.config.date_format
+        date_format = self.app.lexiflow.config.date_format
         today = datetime.now().strftime(date_format)
 
         form = self.query_one("#add-job-form", Container)
@@ -2277,7 +2277,7 @@ class AddJobScreen(VimModalMixin, ModalScreen):
         date_due = extract_date_due(file_path)
         if date_due:
             # Convert to proper date format
-            date_format = self.app.transcriptor.config.date_format
+            date_format = self.app.lexiflow.config.date_format
             try:
                 # Try to parse various date formats
                 for fmt in ["%m/%d", "%m-%d", "%m.%d"]:
@@ -2311,12 +2311,12 @@ class AddJobScreen(VimModalMixin, ModalScreen):
         Returns:
             Job directory path object
         """
-        date_format = self.app.transcriptor.config.date_format
+        date_format = self.app.lexiflow.config.date_format
         date_received_obj = std(date_received, date_format)
         date_due_obj = std(date_due, date_format)
 
         job_dir = (
-            self.app.transcriptor.base_dir
+            self.app.lexiflow.base_dir
             / "clients"
             / sc(client_name)
             / f"{date_received_obj.year}"
@@ -2409,7 +2409,7 @@ class AddJobScreen(VimModalMixin, ModalScreen):
             return False
 
         # Basic date validation
-        date_format = self.app.transcriptor.config.date_format
+        date_format = self.app.lexiflow.config.date_format
         try:
             datetime.strptime(date_received_input.value, date_format)
             datetime.strptime(date_due_input.value, date_format)
@@ -2422,7 +2422,7 @@ class AddJobScreen(VimModalMixin, ModalScreen):
         # Get client name
         # Cast to int to mirror CLI behavior and DB schema
         client_id = int(client_select.value)
-        clients = self.app.transcriptor.api.get_clients(
+        clients = self.app.lexiflow.api.get_clients(
             conditions={"id": [("=", client_id)]}
         )
         client_name = clients[0]["name"] if clients else "Unknown"
@@ -2522,7 +2522,7 @@ class AddJobScreen(VimModalMixin, ModalScreen):
                 }
 
             # Delegate to core create_job which handles moving/extracting and rate/amount calc
-            self.app.transcriptor.create_job(
+            self.app.lexiflow.create_job(
                 job_file=self.job_data["job_file"],
                 job_info=job_info,
                 task_callback=task_callback,
@@ -2619,7 +2619,7 @@ class Clients(BaseTable):
             ("Email", "email"),
         )
 
-        clients = self.app.transcriptor.api.get_clients()
+        clients = self.app.lexiflow.api.get_clients()
         clients = self.filter_rows(clients)
         self.data = clients
         self.update_selection_info()
@@ -2672,7 +2672,7 @@ class Clients(BaseTable):
 
         def check_confirm(confirm):
             if confirm:
-                self.app.transcriptor.delete_clients(
+                self.app.lexiflow.delete_clients(
                     conditions={"id": [("=", client_id)]}
                 )
                 self.app.notify("Client deleted successfully!")
@@ -2733,7 +2733,7 @@ class ClientContextMenu(BaseContextMenu):
 
             def check_confirm(confirm):
                 if confirm:
-                    self.app.transcriptor.delete_clients(
+                    self.app.lexiflow.delete_clients(
                         conditions={"id": [("=", client_id)]}
                     )
                     self.app.notify("Client deleted successfully!")
@@ -2787,7 +2787,7 @@ class ClientEditScreen(BaseEditScreen):
         client_id = self.data.get("id")
         if client_id:
             conditions = {"id": [("=", client_id)]}
-            self.app.transcriptor.api.update_clients(
+            self.app.lexiflow.api.update_clients(
                 conditions=conditions, values=values
             )
             self.app.notify("Client updated successfully!")
@@ -2818,7 +2818,7 @@ class AddClientScreen(BaseAddScreen):
     def perform_add(self):
         name = self.query_one("#add-client-name", Input).value
         email = self.query_one("#add-client-email", Input).value
-        self.app.transcriptor.create_client(name=name, email=email)
+        self.app.lexiflow.create_client(name=name, email=email)
         self.app.notify("Client added successfully!")
         self.app.query_one("#clients-pane", Clients).refresh_table()
         self.app.query_one("#rates-pane", Rates).refresh_table()
@@ -2865,7 +2865,7 @@ class Rates(BaseTable):
             ("Interpreted", "interpreted"),
         )
 
-        rates = self.app.transcriptor.api.get_rates()
+        rates = self.app.lexiflow.api.get_rates()
         rates = self.filter_rows(rates)
         self.data = rates
         self.update_selection_info()
@@ -3001,7 +3001,7 @@ class RateEditScreen(BaseEditScreen):
         rate_id = self.data.get("id")
         if rate_id:
             conditions = {"id": [("=", rate_id)]}
-            self.app.transcriptor.api.update_rates(
+            self.app.lexiflow.api.update_rates(
                 conditions=conditions, values=values
             )
             self.app.notify("Rate updated successfully!")
@@ -3109,7 +3109,7 @@ class Invoice(Container):
         return False
 
     def load_clients(self):
-        self.clients = self.app.transcriptor.api.get_clients()
+        self.clients = self.app.lexiflow.api.get_clients()
         client_select = self.query_one("#client-select", Select)
         client_options = [
             (f"{client['name']} (ID: {client['id']})", str(client["id"]))
@@ -3130,7 +3130,7 @@ class Invoice(Container):
             # We load raw cutoff data to get the list of dates
             # load_cutoffs(as_str=True) returns list of lists: [[header], [d1, d2], ...]
             # We skip header
-            raw_cutoffs = self.app.transcriptor.load_cutoffs(as_str=True)
+            raw_cutoffs = self.app.lexiflow.load_cutoffs(as_str=True)
             self.cutoffs_data = raw_cutoffs[1:]  # Store data for indexing
 
             for idx, cutoff in enumerate(self.cutoffs_data):
@@ -3177,7 +3177,7 @@ class Invoice(Container):
             # Based on user prompt: "row with 2026-02-06, 2026-02-16" -> Start 07, End 16.
             # This implies the row represents the END of the period.
 
-            date_fmt = self.app.transcriptor.config.date_format
+            date_fmt = self.app.lexiflow.config.date_format
             try:
                 end_date_obj = datetime.strptime(
                     current_cutoff_str, date_fmt
@@ -3241,7 +3241,7 @@ class Invoice(Container):
 
         conditions = parse_conditions(conditions)
 
-        self.invoice_jobs = self.app.transcriptor.get_invoice_jobs(
+        self.invoice_jobs = self.app.lexiflow.get_invoice_jobs(
             client_id=self.selected_client_id, conditions=conditions
         )
 
@@ -3253,7 +3253,7 @@ class Invoice(Container):
         table.display = True
         md_container.display = False
         table.clear(columns=True)
-        config = self.app.transcriptor.config
+        config = self.app.lexiflow.config
         rate = get_rate(config)
         suffix = _currency_suffix(config, rate)
         table.add_columns("Job Number", "Date Submitted", f"Amount{suffix}")
@@ -3297,8 +3297,8 @@ class Invoice(Container):
             self.app.notify("No invoice jobs to preview.", severity="error")
             return
 
-        html, _ = self.app.transcriptor.generate_invoice(self.invoice_jobs)
-        md = self.app.transcriptor.to_md(html)
+        html, _ = self.app.lexiflow.generate_invoice(self.invoice_jobs)
+        md = self.app.lexiflow.to_md(html)
         self.query_one("#markdown-preview", Markdown).update(md)
 
         # Toggle to markdown in the bottom pane
@@ -3339,8 +3339,8 @@ class Invoice(Container):
                 client_name = client["name"]
                 break
 
-        html, _ = self.app.transcriptor.generate_invoice(self.invoice_jobs)
-        self.app.transcriptor.html_to_pdf(html, client_name)
+        html, _ = self.app.lexiflow.generate_invoice(self.invoice_jobs)
+        self.app.lexiflow.html_to_pdf(html, client_name)
         self.app.notify(f"Invoice for {client_name} saved as PDF.")
 
     @on(Button.Pressed, "#save-csv")
@@ -3355,7 +3355,7 @@ class Invoice(Container):
                 client_name = client["name"]
                 break
 
-        self.app.transcriptor.generate_csv_invoice(
+        self.app.lexiflow.generate_csv_invoice(
             self.invoice_jobs, client_name
         )
         self.app.notify(f"Invoice for {client_name} saved as CSV.")
@@ -3372,7 +3372,7 @@ class InvoicePreviewScreen(VimModalMixin, ModalScreen):
         with Container(id="invoice-preview"):
             yield Label("Invoice Preview", classes="preview-title")
             yield Markdown(
-                self.app.transcriptor.to_md(self.html_content),
+                self.app.lexiflow.to_md(self.html_content),
                 id="invoice-markdown",
             )
             with Horizontal(id="preview-buttons"):
@@ -3389,8 +3389,8 @@ class InvoicePreviewScreen(VimModalMixin, ModalScreen):
         """Generate PDF invoice (mirrors Invoicing tab behavior)."""
         try:
             # Regenerate invoice to ensure latest data (same as Invoicing tab)
-            html, _ = self.app.transcriptor.generate_invoice(self.jobs)
-            self.app.transcriptor.html_to_pdf(html, self.client_name)
+            html, _ = self.app.lexiflow.generate_invoice(self.jobs)
+            self.app.lexiflow.html_to_pdf(html, self.client_name)
             self.app.notify(f"Invoice for {self.client_name} saved as PDF.")
             self.dismiss()
         except Exception as e:
@@ -3402,7 +3402,7 @@ class InvoicePreviewScreen(VimModalMixin, ModalScreen):
     def generate_csv(self):
         """Generate CSV invoice (mirrors Invoicing tab behavior)."""
         try:
-            self.app.transcriptor.generate_csv_invoice(
+            self.app.lexiflow.generate_csv_invoice(
                 self.jobs, self.client_name
             )
             self.app.notify(f"Invoice for {self.client_name} saved as CSV.")
@@ -3442,7 +3442,7 @@ class AddCutoffsScreen(BaseAddScreen):
         yield field_row(
             "Date Format:",
             Input(
-                value=self.app.transcriptor.config.date_format,
+                value=self.app.lexiflow.config.date_format,
                 id="invoice-date-format",
             ),
         )
@@ -3465,7 +3465,7 @@ class AddCutoffsScreen(BaseAddScreen):
         cutoffs = generate_cutoff_list_from_docx(
             docx_path=file_path, date_fmt=date_format
         )
-        self.app.transcriptor.save_cutoffs(cutoffs, year=year)
+        self.app.lexiflow.save_cutoffs(cutoffs, year=year)
         self.app.notify("Cutoffs imported successfully!")
 
 
@@ -3496,7 +3496,7 @@ class Profile(Container):
     def refresh_table(self):
         """Load current profile for display"""
         profile_display = self.query_one("#profile-display", Static)
-        profile = self.app.transcriptor.profile
+        profile = self.app.lexiflow.profile
         display_text = f"""
 Name: {profile.name}
 Area: {profile.area}
@@ -3512,7 +3512,7 @@ Country: {profile.country}
             if confirm:
                 self.refresh_table()
 
-        profile_dict = self.app.transcriptor.profile.__dict__.copy()
+        profile_dict = self.app.lexiflow.profile.__dict__.copy()
         self.app.push_screen(ProfileEditScreen(profile_dict), check_edit)
 
     @on(Button.Pressed, "#edit-profile")
@@ -3554,11 +3554,11 @@ class ProfileEditScreen(BaseEditScreen):
         }
 
     def perform_update(self, values: Dict):
-        profile = self.app.transcriptor.profile
+        profile = self.app.lexiflow.profile
         profile.name = values["name"]
         profile.area = values["area"]
         profile.country = values["country"]
-        self.app.transcriptor.save_profile()
+        self.app.lexiflow.save_profile()
         self.app.notify("Profile updated successfully!")
 
 
@@ -3593,7 +3593,7 @@ class Configuration(Container):
                 yield Button("About", id="about-app")
 
     def config_fields(self):
-        config = self.app.transcriptor.config
+        config = self.app.lexiflow.config
         yield field_row(
             "Base Directory:",
             Input(value=config.base_dir, id="base_dir"),
@@ -3678,7 +3678,7 @@ class Configuration(Container):
     def refresh_table(self):
         """Reload the form from the saved configuration (drops unsaved
         edits)."""
-        config = self.app.transcriptor.config
+        config = self.app.lexiflow.config
         for field in ("base_dir", "date_format"):
             self.query_one(f"#{field}", Input).value = getattr(config, field)
         self.query_one("#conversion_rate", Input).value = str(
@@ -3717,24 +3717,24 @@ class Configuration(Container):
         conversion_rate = self.query_one("#conversion_rate", Input).value
 
         # Update config
-        self.app.transcriptor.config.base_dir = base_dir
-        self.app.transcriptor.config.date_format = date_format
-        self.app.transcriptor.config.invoice_theme = invoice_theme
-        self.app.transcriptor.config.display_currency = (
+        self.app.lexiflow.config.base_dir = base_dir
+        self.app.lexiflow.config.date_format = date_format
+        self.app.lexiflow.config.invoice_theme = invoice_theme
+        self.app.lexiflow.config.display_currency = (
             display_currency or "USD"
         )
-        self.app.transcriptor.config.invoice_currency = (
+        self.app.lexiflow.config.invoice_currency = (
             invoice_currency or "USD"
         )
         try:
-            self.app.transcriptor.config.conversion_rate = float(
+            self.app.lexiflow.config.conversion_rate = float(
                 conversion_rate or 0
             )
         except ValueError:
-            self.app.transcriptor.config.conversion_rate = 0.0
+            self.app.lexiflow.config.conversion_rate = 0.0
 
         pdf_backend = self.query_one("#pdf_backend", Select).value or "auto"
-        self.app.transcriptor.config.pdf_backend = pdf_backend
+        self.app.lexiflow.config.pdf_backend = pdf_backend
         if pdf_backend == "auto":
             PDFRenderer._default_backend = None
         elif pdf_backend in PDFRenderer.available_backends():
@@ -3745,7 +3745,7 @@ class Configuration(Container):
             )
 
         # Save to file
-        self.app.transcriptor.save_config()
+        self.app.lexiflow.save_config()
         self.app.notify("Configuration saved successfully!")
         # show what was stored (e.g. an unparsable rate saved as 0.0)
         self.refresh_table()
@@ -3753,7 +3753,7 @@ class Configuration(Container):
     @on(Button.Pressed, "#backup-db")
     def backup_database(self):
         try:
-            path = self.app.transcriptor.backup.create_backup()
+            path = self.app.lexiflow.backup.create_backup()
             self.app.notify(f"Backup created at {path}")
         except Exception as e:
             self.app.notify(f"Backup failed: {str(e)}", severity="error")
@@ -3788,7 +3788,7 @@ class RestoreScreen(VimModalMixin, ModalScreen):
                 yield Button("Cancel", variant="default", id="cancel-restore")
 
     def on_mount(self):
-        backups = self.app.transcriptor.backup.list_backups()
+        backups = self.app.lexiflow.backup.list_backups()
         options = [(b.name, str(b)) for b in backups]
         self.query_one("#backup-select", Select).set_options(options)
 
@@ -3800,7 +3800,7 @@ class RestoreScreen(VimModalMixin, ModalScreen):
             return
 
         try:
-            self.app.transcriptor.backup.restore_backup(Path(backup_path))
+            self.app.lexiflow.backup.restore_backup(Path(backup_path))
             self.app.notify("Database restored successfully!")
             self.dismiss()
         except Exception as e:
@@ -3859,7 +3859,7 @@ class PurgeScreen(VimModalMixin, ModalScreen):
 
         conditions = parse_conditions(where_clauses)
 
-        jobs = self.app.transcriptor.api.get_jobs(conditions=conditions)
+        jobs = self.app.lexiflow.api.get_jobs(conditions=conditions)
 
         if not jobs:
             self.app.notify(
@@ -3870,7 +3870,7 @@ class PurgeScreen(VimModalMixin, ModalScreen):
         def final_confirm(confirm):
             if confirm:
                 try:
-                    self.app.transcriptor.purge_job_files(jobs)
+                    self.app.lexiflow.purge_job_files(jobs)
                     self.app.notify(f"Purged files for {len(jobs)} jobs.")
                     self.dismiss()
                 except Exception as e:
@@ -3890,9 +3890,9 @@ class PurgeScreen(VimModalMixin, ModalScreen):
 class AboutScreen(VimModalMixin, ModalScreen):
     def compose(self) -> ComposeResult:
         with Container(id="about-screen"):
-            yield Label("About Transcriptor", classes="about-title")
+            yield Label("About LexiFlow", classes="about-title")
             yield Label(
-                f"Version: {self.app.transcriptor.version}",
+                f"Version: {self.app.lexiflow.version}",
                 classes="about-text",
             )
             yield Label(
@@ -4032,7 +4032,7 @@ class VimHelpScreen(VimModalMixin, ModalScreen):
         self.dismiss()
 
 
-class TranscriptorTUI(App):
+class LexiFlowTUI(App):
     """An application with per-tab and toggleable bindings."""
 
     CSS_PATH = "tui.css"
@@ -4049,7 +4049,7 @@ class TranscriptorTUI(App):
 
     def __init__(self):
         super().__init__()
-        self.transcriptor = Transcriptor()
+        self.lexiflow = LexiFlow()
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -4184,7 +4184,7 @@ class TranscriptorTUI(App):
 
 
 def main():
-    app = TranscriptorTUI()
+    app = LexiFlowTUI()
     app.run()
 
 

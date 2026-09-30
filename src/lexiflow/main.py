@@ -8,7 +8,7 @@ from lexiflow.utils import get_version
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Transcriptor CLI application. Transcribe audio files and manage transcriptions."
+        description="LexiFlow CLI application. Transcribe audio files and manage transcriptions."
     )
     parser.add_argument(
         "--version", action="version", version=f"%(prog)s {get_version()}"

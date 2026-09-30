@@ -6,7 +6,7 @@ tmp_path so this never touches the user's real ~/.config or
 ~/.local/share data. Both are needed: DEFAULT_CONFIG['base_dir'] is a
 module-level dict computed once at import time from the *real* HOME
 (platformdirs.user_data_dir), so patching HOME alone is not enough --
-any Transcriptor() built after that import still defaults its base_dir
+any LexiFlow() built after that import still defaults its base_dir
 to the real data directory.
 """
 
@@ -15,7 +15,7 @@ import asyncio
 import pytest
 
 import lexiflow.base as base_module
-from lexiflow.tui import TranscriptorTUI
+from lexiflow.tui import LexiFlowTUI
 
 
 @pytest.fixture
@@ -27,13 +27,13 @@ def isolated_app(tmp_path, monkeypatch):
         base_module.DEFAULT_CONFIG, "base_dir", str(tmp_path / "data")
     )
 
-    app = TranscriptorTUI()
-    assert str(app.transcriptor.base_dir) == str(tmp_path / "data")
-    client_id = app.transcriptor.api.add_client(
+    app = LexiFlowTUI()
+    assert str(app.lexiflow.base_dir) == str(tmp_path / "data")
+    client_id = app.lexiflow.api.add_client(
         {"name": "Acme", "email": "acme@example.com"}
     )
     for i in range(2):
-        app.transcriptor.api.add_job(
+        app.lexiflow.api.add_job(
             {
                 "client_id": client_id,
                 "date_received": "2026-01-01",

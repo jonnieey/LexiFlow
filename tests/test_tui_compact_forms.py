@@ -20,7 +20,7 @@ from lexiflow.tui import (
     JobEditScreen,
     ProfileEditScreen,
     RateEditScreen,
-    TranscriptorTUI,
+    LexiFlowTUI,
     field_row,
 )
 
@@ -72,7 +72,7 @@ def isolated_app(tmp_path, monkeypatch):
     monkeypatch.setitem(
         base_module.DEFAULT_CONFIG, "base_dir", str(tmp_path / "data")
     )
-    return TranscriptorTUI()
+    return LexiFlowTUI()
 
 
 SIMPLE_FORMS = [
@@ -273,7 +273,7 @@ def test_job_edit_client_is_a_dropdown_of_clients(isolated_app):
     async def _run():
         async with isolated_app.run_test(size=(80, 24)) as pilot:
             await pilot.pause()
-            api = isolated_app.transcriptor.api
+            api = isolated_app.lexiflow.api
             api.add_client({"name": "Acme", "email": "a@x.com"})
             beta = api.add_client({"name": "Beta", "email": "b@x.com"})
             screen = JobEditScreen(dict(JOB, client_id=beta))

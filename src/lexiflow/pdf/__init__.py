@@ -1,5 +1,5 @@
 """
-PDF rendering engine for transcriptor.
+PDF rendering engine for lexiflow.
 """
 
 from .core import (

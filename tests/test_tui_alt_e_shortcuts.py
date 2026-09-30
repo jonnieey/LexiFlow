@@ -10,7 +10,7 @@ import asyncio
 import pytest
 
 import lexiflow.base as base_module
-from lexiflow.tui import RateEditScreen, TranscriptorTUI
+from lexiflow.tui import RateEditScreen, LexiFlowTUI
 
 
 @pytest.fixture
@@ -22,8 +22,8 @@ def isolated_app(tmp_path, monkeypatch):
         base_module.DEFAULT_CONFIG, "base_dir", str(tmp_path / "data")
     )
 
-    app = TranscriptorTUI()
-    assert str(app.transcriptor.base_dir) == str(tmp_path / "data")
+    app = LexiFlowTUI()
+    assert str(app.lexiflow.base_dir) == str(tmp_path / "data")
     return app
 
 
@@ -49,10 +49,10 @@ def test_alt_e_opens_rate_edit_screen(isolated_app):
         async with isolated_app.run_test() as pilot:
             await pilot.pause()
 
-            client_id = isolated_app.transcriptor.api.add_client(
+            client_id = isolated_app.lexiflow.api.add_client(
                 {"name": "Acme", "email": "acme@example.com"}
             )
-            isolated_app.transcriptor.api.add_rates(
+            isolated_app.lexiflow.api.add_rates(
                 {
                     "client_id": client_id,
                     "normal": 1.0,

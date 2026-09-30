@@ -101,12 +101,12 @@ def app(tmp_path, manager):
     config = Config(
         base_dir=str(tmp_path), date_format="%Y-%m-%d", invoice_theme="default"
     )
-    with patch("lexiflow.cli.Transcriptor", autospec=True) as mock:
+    with patch("lexiflow.cli.LexiFlow", autospec=True) as mock:
         mock.return_value.config = config
         mock.return_value.base_dir = tmp_path
         mock.return_value.CONFIG_DIR = tmp_path
         mock.return_value.backup = MagicMock()
-        yield cli.TranscriptorCMD(history=False, alias=True)
+        yield cli.LexiFlowCMD(history=False, alias=True)
 
 
 def _complete(app, line):

@@ -10,7 +10,7 @@ import pytest
 from textual.widgets import Input
 
 import lexiflow.base as base_module
-from lexiflow.tui import Configuration, TranscriptorTUI
+from lexiflow.tui import Configuration, LexiFlowTUI
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def isolated_app(tmp_path, monkeypatch):
     monkeypatch.setitem(
         base_module.DEFAULT_CONFIG, "base_dir", str(tmp_path / "data")
     )
-    return TranscriptorTUI()
+    return LexiFlowTUI()
 
 
 def test_config_tab_form_fits_without_scrolling(isolated_app):
@@ -58,13 +58,13 @@ def test_config_tab_saves_and_reverts(isolated_app):
             date_format.value = "%d/%m/%Y"
             tab.save_config()
             await pilot.pause()
-            assert isolated_app.transcriptor.config.date_format == "%d/%m/%Y"
+            assert isolated_app.lexiflow.config.date_format == "%d/%m/%Y"
 
             # unsaved edit is discarded by Revert
             date_format.value = "junk"
             await pilot.click("#revert-config")
             await pilot.pause()
             assert date_format.value == "%d/%m/%Y"
-            assert isolated_app.transcriptor.config.date_format == "%d/%m/%Y"
+            assert isolated_app.lexiflow.config.date_format == "%d/%m/%Y"
 
     asyncio.run(_run())

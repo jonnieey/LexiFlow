@@ -11,7 +11,7 @@ from textual.widgets import Select
 import lexiflow.base as base_module
 from lexiflow.models import Config
 from lexiflow.pdf import PDFRenderer
-from lexiflow.tui import Configuration, TranscriptorTUI
+from lexiflow.tui import Configuration, LexiFlowTUI
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def isolated_app(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(PDFRenderer, "_default_backend", None)
     monkeypatch.setattr(PDFRenderer, "_backends", {"xhtml2pdf": object})
-    return TranscriptorTUI()
+    return LexiFlowTUI()
 
 
 async def _open_config_tab(app, pilot) -> Configuration:
@@ -51,7 +51,7 @@ def test_config_tab_saves_and_applies_pdf_backend(isolated_app):
 
     asyncio.run(_run())
 
-    t = isolated_app.transcriptor
+    t = isolated_app.lexiflow
     assert t.config.pdf_backend == backend
     assert Config.from_yaml(t.CONFIG_FILE).pdf_backend == backend
     assert PDFRenderer.get_default_backend() == backend
@@ -95,6 +95,6 @@ def test_config_tab_saves_uninstalled_backend_without_applying(isolated_app):
 
     asyncio.run(_run())
 
-    assert isolated_app.transcriptor.config.pdf_backend == "weasyprint"
+    assert isolated_app.lexiflow.config.pdf_backend == "weasyprint"
     assert PDFRenderer.get_default_backend() is None
     assert any("not installed" in n for n in notes)

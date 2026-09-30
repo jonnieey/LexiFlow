@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 import pytest
 
-from lexiflow.base import Transcriptor
-from lexiflow.cli import TranscriptorCMD
+from lexiflow.base import LexiFlow
+from lexiflow.cli import LexiFlowCMD
 from lexiflow.models import Config
 
 
@@ -31,17 +31,17 @@ def app_config(temp_workspace):
 @pytest.fixture
 def cli_app(app_config, temp_workspace):
     """
-    Creates a TranscriptorCMD instance with a real Transcriptor backend
+    Creates a LexiFlowCMD instance with a real LexiFlow backend
     but pointing to the temporary workspace.
     """
-    # Initialize real Transcriptor with the test config
+    # Initialize real LexiFlow with the test config
     # Pass a temporary config_file to avoid overwriting the user's global config
     test_config_file = temp_workspace / "config.yaml"
-    app = Transcriptor(config=app_config, config_file=test_config_file)
+    app = LexiFlow(config=app_config, config_file=test_config_file)
 
     # Initialize CLI wrapper
     # Disable history and alias loading to avoid side effects
-    cmd = TranscriptorCMD(app=app, history=False, alias=False)
+    cmd = LexiFlowCMD(app=app, history=False, alias=False)
     return cmd
 
 
@@ -155,7 +155,7 @@ class TestFunctionalJobFlow:
 
         # Verify File Movement
         # The original dummy file should be moved/copied to the client directory
-        # The logic in Transcriptor.create_job -> create_job_dir -> mv_extract_job_file
+        # The logic in LexiFlow.create_job -> create_job_dir -> mv_extract_job_file
         # checks if file exists.
 
         # Verify job directory existence
@@ -267,7 +267,7 @@ class TestFunctionalInvoiceFlow:
             content = f.read().strip()
             # Should be 00001 after first invoice (or incremented logic)
             # The code initializes to 1 if not found, then increments?
-            # let's check Transcriptor.increase_invoice_counter logic:
+            # let's check LexiFlow.increase_invoice_counter logic:
             # if not found: writes '00001'.
             # if found: reads, increments, writes.
             # So first run should result in '00001' written?
@@ -276,7 +276,7 @@ class TestFunctionalInvoiceFlow:
             # Read -> current + 1 -> write.
             # However, generate_invoice calls `increase_invoice_counter`.
             # If it runs once, file created as '00001'?
-            # Let's check Transcriptor.generate_invoice:
+            # Let's check LexiFlow.generate_invoice:
             # `invoice_number = self.read_invoice_counter(...)` -> returns 0 if not found
             # `Invoice(..., invoice_number=f"{invoice_number + 1:05}", ...)` -> Invoice obj gets '00001'
             # `self.increase_invoice_counter(...)` -> updates file to '00001'
@@ -285,7 +285,7 @@ class TestFunctionalInvoiceFlow:
 
 
 class TestFunctionalQueryComparison:
-    @patch("lexiflow.cli.TranscriptorView.print_table")
+    @patch("lexiflow.cli.LexiFlowView.print_table")
     def test_compare_show_clients_cli(self, mock_print, cli_app):
         """
         Functional test: Compare 'show clients -w' vs 'show clients --raw'.
@@ -315,7 +315,7 @@ class TestFunctionalQueryComparison:
         assert len(data_raw) == 1
         assert data_w == data_raw
 
-    @patch("lexiflow.cli.TranscriptorView.print_table")
+    @patch("lexiflow.cli.LexiFlowView.print_table")
     @patch("lexiflow.input_handler.get_media_duration")
     def test_compare_show_jobs_cli(
         self, mock_duration, mock_print, cli_app, dummy_audio_file

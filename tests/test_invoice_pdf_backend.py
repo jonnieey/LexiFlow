@@ -74,10 +74,10 @@ def test_async_invoice_uses_native_async_when_supported(
 
 
 def test_html_to_pdf_uses_selected_backend(backends, monkeypatch, tmp_path):
-    from lexiflow.base import Transcriptor
+    from lexiflow.base import LexiFlow
 
     monkeypatch.setattr(PDFRenderer, "_default_backend", "weasyprint")
-    t = Transcriptor.__new__(Transcriptor)
+    t = LexiFlow.__new__(LexiFlow)
     t.base_dir = tmp_path
 
     t.html_to_pdf("<p>inv</p>", "Acme")

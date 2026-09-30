@@ -101,11 +101,11 @@ def test_mv_extract_job_file_copies_non_zip(tmp_path):
 
 def _document_processing_screen_with_mock_app(job_data):
     screen, patcher = _screen_with_mock_app(DocumentProcessingScreen(job_data))
-    screen.app.transcriptor = AsyncMock()
-    # get_transcript_path is sync on the real Transcriptor; default to a
+    screen.app.lexiflow = AsyncMock()
+    # get_transcript_path is sync on the real LexiFlow; default to a
     # path that doesn't exist so tests reach the poll/fetch logic unless
     # they deliberately override this to exercise the skip-if-exists path.
-    screen.app.transcriptor.get_transcript_path = MagicMock(
+    screen.app.lexiflow.get_transcript_path = MagicMock(
         return_value=Path("/nonexistent/TX001_transcript.txt")
     )
     return screen, patcher
@@ -286,7 +286,7 @@ def test_doc_do_process_extracts_fills_and_submits(tmp_path):
         {"id": 5, "job_path": str(job_path)}
     )
     try:
-        screen.app.transcriptor.submit_transcription.return_value = "ext-123"
+        screen.app.lexiflow.submit_transcription.return_value = "ext-123"
         notice = tmp_path / "notice.pdf"
         pbs = tmp_path / "pbs.pdf"
         template = tmp_path / "template.docx"
@@ -304,7 +304,7 @@ def test_doc_do_process_extracts_fills_and_submits(tmp_path):
         mock_fill.assert_called_once_with(
             template, {"WITNESS_NAME": "Jane Doe"}, None
         )
-        screen.app.transcriptor.submit_transcription.assert_awaited_once_with(
+        screen.app.lexiflow.submit_transcription.assert_awaited_once_with(
             5, "revai", additional_vocabulary=["Jane", "Doe"]
         )
     finally:
@@ -340,12 +340,12 @@ def test_doc_do_transcribe_plain_submit_without_metadata(tmp_path):
         {"id": 5, "job_path": str(job_path)}
     )
     try:
-        screen.app.transcriptor.submit_transcription.return_value = "ext-1"
+        screen.app.lexiflow.submit_transcription.return_value = "ext-1"
         external_id = asyncio.run(
             screen.do_transcribe("revai", use_existing=False)
         )
 
-        screen.app.transcriptor.submit_transcription.assert_awaited_once_with(
+        screen.app.lexiflow.submit_transcription.assert_awaited_once_with(
             5, "revai", additional_vocabulary=None
         )
         assert external_id == "ext-1"
@@ -366,10 +366,10 @@ def test_doc_do_transcribe_uses_existing_metadata_vocabulary(tmp_path):
         {"id": 5, "job_path": str(job_path)}
     )
     try:
-        screen.app.transcriptor.submit_transcription.return_value = "ext-1"
+        screen.app.lexiflow.submit_transcription.return_value = "ext-1"
         asyncio.run(screen.do_transcribe("revai", use_existing=True))
 
-        screen.app.transcriptor.submit_transcription.assert_awaited_once_with(
+        screen.app.lexiflow.submit_transcription.assert_awaited_once_with(
             5, "revai", additional_vocabulary=["Jane", "Doe"]
         )
     finally:
@@ -383,7 +383,7 @@ def test_doc_do_transcribe_propagates_submit_errors(tmp_path):
         {"id": 5, "job_path": str(job_path)}
     )
     try:
-        screen.app.transcriptor.submit_transcription.side_effect = ValueError(
+        screen.app.lexiflow.submit_transcription.side_effect = ValueError(
             "boom"
         )
         with pytest.raises(ValueError, match="boom"):
@@ -405,7 +405,7 @@ def test_doc_do_transcribe_clears_last_error_on_success(tmp_path):
         }
     )
     try:
-        screen.app.transcriptor.submit_transcription.return_value = "ext-1"
+        screen.app.lexiflow.submit_transcription.return_value = "ext-1"
         asyncio.run(screen.do_transcribe("revai", use_existing=False))
         assert screen.job_data["transcription_last_error"] is None
     finally:
@@ -424,7 +424,7 @@ def test_doc_do_process_reuses_existing_metadata_without_reextracting(
         {"id": 5, "job_path": str(job_path)}
     )
     try:
-        screen.app.transcriptor.submit_transcription.return_value = "ext-123"
+        screen.app.lexiflow.submit_transcription.return_value = "ext-123"
         template = tmp_path / "template.docx"
         with patch("lexiflow.tui.MetadataExtractor") as mock_extractor_cls:
             with patch("lexiflow.tui.fill_template") as mock_fill:
@@ -440,7 +440,7 @@ def test_doc_do_process_reuses_existing_metadata_without_reextracting(
         mock_fill.assert_called_once_with(
             template, {"WITNESS_NAME": "Jane Doe"}, None
         )
-        screen.app.transcriptor.submit_transcription.assert_awaited_once_with(
+        screen.app.lexiflow.submit_transcription.assert_awaited_once_with(
             5, "revai", additional_vocabulary=["Jane", "Doe"]
         )
     finally:
@@ -500,12 +500,12 @@ def test_doc_do_poll_updates_status_when_present(tmp_path):
         }
     )
     try:
-        screen.app.transcriptor.poll_transcription_status.return_value = (
+        screen.app.lexiflow.poll_transcription_status.return_value = (
             "transcribed"
         )
         status = asyncio.run(screen.do_poll())
 
-        screen.app.transcriptor.poll_transcription_status.assert_awaited_once_with(
+        screen.app.lexiflow.poll_transcription_status.assert_awaited_once_with(
             5
         )
         assert status == "transcribed"
@@ -525,7 +525,7 @@ def test_doc_do_poll_leaves_job_data_unchanged_when_none(tmp_path):
         }
     )
     try:
-        screen.app.transcriptor.poll_transcription_status.return_value = None
+        screen.app.lexiflow.poll_transcription_status.return_value = None
         status = asyncio.run(screen.do_poll())
 
         assert status is None
@@ -547,7 +547,7 @@ def test_doc_do_poll_records_last_polled_at_and_clears_error(tmp_path):
         }
     )
     try:
-        screen.app.transcriptor.poll_transcription_status.return_value = (
+        screen.app.lexiflow.poll_transcription_status.return_value = (
             "transcribed"
         )
         asyncio.run(screen.do_poll())
@@ -570,10 +570,10 @@ def test_doc_do_fetch_updates_status_and_returns_path(tmp_path):
     )
     try:
         transcript_path = tmp_path / "TX001_transcript.txt"
-        screen.app.transcriptor.fetch_transcript.return_value = transcript_path
+        screen.app.lexiflow.fetch_transcript.return_value = transcript_path
         result = asyncio.run(screen.do_fetch())
 
-        screen.app.transcriptor.fetch_transcript.assert_awaited_once_with(5)
+        screen.app.lexiflow.fetch_transcript.assert_awaited_once_with(5)
         assert result == transcript_path
         assert screen.job_data["transcription_status"] == "transcribed"
     finally:
@@ -593,7 +593,7 @@ def test_doc_do_fetch_clears_last_error_on_success(tmp_path):
         }
     )
     try:
-        screen.app.transcriptor.fetch_transcript.return_value = (
+        screen.app.lexiflow.fetch_transcript.return_value = (
             "/tmp/x_transcript.txt"
         )
         asyncio.run(screen.do_fetch())
@@ -871,7 +871,7 @@ def test_doc_transcribe_worker_success_notifies(tmp_path):
         {"id": 5, "job_path": str(job_path)}
     )
     try:
-        screen.app.transcriptor.submit_transcription.return_value = "ext-1"
+        screen.app.lexiflow.submit_transcription.return_value = "ext-1"
         asyncio.run(screen._transcribe_worker("revai", use_existing=False))
 
         screen.app.notify.assert_called_once_with(
@@ -888,7 +888,7 @@ def test_doc_transcribe_worker_error_notifies(tmp_path):
         {"id": 5, "job_path": str(job_path)}
     )
     try:
-        screen.app.transcriptor.submit_transcription.side_effect = (
+        screen.app.lexiflow.submit_transcription.side_effect = (
             ValueError("boom")
         )
         asyncio.run(screen._transcribe_worker("revai", use_existing=False))
@@ -949,7 +949,7 @@ def test_doc_process_worker_success_notifies(tmp_path):
         {"id": 5, "job_path": str(job_path)}
     )
     try:
-        screen.app.transcriptor.submit_transcription.return_value = "ext-1"
+        screen.app.lexiflow.submit_transcription.return_value = "ext-1"
         notice = tmp_path / "notice.pdf"
         pbs = tmp_path / "pbs.pdf"
         template = tmp_path / "template.docx"
@@ -1039,13 +1039,13 @@ def test_doc_poll_worker_skips_when_already_fetched(tmp_path):
     try:
         transcript_path = tmp_path / "TX001_transcript.txt"
         transcript_path.write_text("already here")
-        screen.app.transcriptor.get_transcript_path = MagicMock(
+        screen.app.lexiflow.get_transcript_path = MagicMock(
             return_value=transcript_path
         )
 
         asyncio.run(screen._poll_worker())
 
-        screen.app.transcriptor.poll_transcription_status.assert_not_called()
+        screen.app.lexiflow.poll_transcription_status.assert_not_called()
         screen.app.notify.assert_called_once_with(
             f"Transcript already fetched: {transcript_path}"
         )
@@ -1060,7 +1060,7 @@ def test_doc_poll_worker_success_notifies(tmp_path):
         {"id": 5, "job_path": str(job_path)}
     )
     try:
-        screen.app.transcriptor.poll_transcription_status.return_value = (
+        screen.app.lexiflow.poll_transcription_status.return_value = (
             "in_progress"
         )
         asyncio.run(screen._poll_worker())
@@ -1077,7 +1077,7 @@ def test_doc_poll_worker_error_notifies(tmp_path):
         {"id": 5, "job_path": str(job_path)}
     )
     try:
-        screen.app.transcriptor.poll_transcription_status.side_effect = (
+        screen.app.lexiflow.poll_transcription_status.side_effect = (
             ValueError("boom")
         )
         asyncio.run(screen._poll_worker())
@@ -1114,13 +1114,13 @@ def test_doc_fetch_worker_skips_when_already_fetched(tmp_path):
     try:
         transcript_path = tmp_path / "TX001_transcript.txt"
         transcript_path.write_text("already here")
-        screen.app.transcriptor.get_transcript_path = MagicMock(
+        screen.app.lexiflow.get_transcript_path = MagicMock(
             return_value=transcript_path
         )
 
         asyncio.run(screen._fetch_worker())
 
-        screen.app.transcriptor.fetch_transcript.assert_not_called()
+        screen.app.lexiflow.fetch_transcript.assert_not_called()
         screen.app.notify.assert_called_once_with(
             f"Transcript already fetched: {transcript_path}"
         )
@@ -1136,7 +1136,7 @@ def test_doc_fetch_worker_success_notifies(tmp_path):
     )
     try:
         transcript_path = tmp_path / "TX001_transcript.txt"
-        screen.app.transcriptor.fetch_transcript.return_value = (
+        screen.app.lexiflow.fetch_transcript.return_value = (
             transcript_path
         )
         asyncio.run(screen._fetch_worker())
@@ -1155,7 +1155,7 @@ def test_doc_fetch_worker_error_notifies(tmp_path):
         {"id": 5, "job_path": str(job_path)}
     )
     try:
-        screen.app.transcriptor.fetch_transcript.side_effect = ValueError(
+        screen.app.lexiflow.fetch_transcript.side_effect = ValueError(
             "boom"
         )
         asyncio.run(screen._fetch_worker())
@@ -1203,11 +1203,11 @@ def test_job_context_menu_transcribe_job_pushes_document_processing_screen():
 
 def _table_with_mock_app(table):
     table, patcher = _screen_with_mock_app(table)
-    table.app.transcriptor = AsyncMock()
-    # get_transcript_path is sync on the real Transcriptor; default to a
+    table.app.lexiflow = AsyncMock()
+    # get_transcript_path is sync on the real LexiFlow; default to a
     # path that doesn't exist so tests reach the poll/fetch logic unless
     # they deliberately override this to exercise the skip-if-exists path.
-    table.app.transcriptor.get_transcript_path = MagicMock(
+    table.app.lexiflow.get_transcript_path = MagicMock(
         return_value=Path("/nonexistent/TX001_transcript.txt")
     )
     return table, patcher
@@ -1221,7 +1221,7 @@ def test_dashboard_check_and_fetch_no_job_selected(tmp_path):
         dashboard.app.notify.assert_called_once_with(
             "No job selected!", severity="error"
         )
-        dashboard.app.transcriptor.poll_transcription_status.assert_not_called()
+        dashboard.app.lexiflow.poll_transcription_status.assert_not_called()
     finally:
         patcher.stop()
 
@@ -1232,15 +1232,15 @@ def test_dashboard_check_and_fetch_skips_poll_when_already_fetched(tmp_path):
         dashboard.selected_items = [5]
         transcript_path = tmp_path / "TX001_transcript.txt"
         transcript_path.write_text("already here")
-        dashboard.app.transcriptor.get_transcript_path = MagicMock(
+        dashboard.app.lexiflow.get_transcript_path = MagicMock(
             return_value=transcript_path
         )
         dashboard.refresh_table = MagicMock()
 
         asyncio.run(dashboard._check_and_fetch_transcript())
 
-        dashboard.app.transcriptor.poll_transcription_status.assert_not_called()
-        dashboard.app.transcriptor.fetch_transcript.assert_not_called()
+        dashboard.app.lexiflow.poll_transcription_status.assert_not_called()
+        dashboard.app.lexiflow.fetch_transcript.assert_not_called()
         dashboard.app.notify.assert_called_once_with(
             f"Transcript already fetched: {transcript_path}"
         )
@@ -1252,17 +1252,17 @@ def test_dashboard_check_and_fetch_no_transcription_in_progress(tmp_path):
     dashboard, patcher = _table_with_mock_app(Dashboard())
     try:
         dashboard.selected_items = [5]
-        dashboard.app.transcriptor.poll_transcription_status.return_value = (
+        dashboard.app.lexiflow.poll_transcription_status.return_value = (
             None
         )
         dashboard.refresh_table = MagicMock()
 
         asyncio.run(dashboard._check_and_fetch_transcript())
 
-        dashboard.app.transcriptor.poll_transcription_status.assert_awaited_once_with(
+        dashboard.app.lexiflow.poll_transcription_status.assert_awaited_once_with(
             5
         )
-        dashboard.app.transcriptor.fetch_transcript.assert_not_called()
+        dashboard.app.lexiflow.fetch_transcript.assert_not_called()
         dashboard.app.notify.assert_called_once_with(
             "No transcription in progress, or the provider poll failed.",
             severity="warning",
@@ -1276,14 +1276,14 @@ def test_dashboard_check_and_fetch_reports_status_when_not_ready(tmp_path):
     dashboard, patcher = _table_with_mock_app(Dashboard())
     try:
         dashboard.selected_items = [5]
-        dashboard.app.transcriptor.poll_transcription_status.return_value = (
+        dashboard.app.lexiflow.poll_transcription_status.return_value = (
             "in_progress"
         )
         dashboard.refresh_table = MagicMock()
 
         asyncio.run(dashboard._check_and_fetch_transcript())
 
-        dashboard.app.transcriptor.fetch_transcript.assert_not_called()
+        dashboard.app.lexiflow.fetch_transcript.assert_not_called()
         dashboard.app.notify.assert_called_once_with("Status: in_progress")
         dashboard.refresh_table.assert_called_once()
     finally:
@@ -1294,18 +1294,18 @@ def test_dashboard_check_and_fetch_fetches_when_transcribed(tmp_path):
     dashboard, patcher = _table_with_mock_app(Dashboard())
     try:
         dashboard.selected_items = [5]
-        dashboard.app.transcriptor.poll_transcription_status.return_value = (
+        dashboard.app.lexiflow.poll_transcription_status.return_value = (
             "transcribed"
         )
         transcript_path = tmp_path / "TX001_transcript.txt"
-        dashboard.app.transcriptor.fetch_transcript.return_value = (
+        dashboard.app.lexiflow.fetch_transcript.return_value = (
             transcript_path
         )
         dashboard.refresh_table = MagicMock()
 
         asyncio.run(dashboard._check_and_fetch_transcript())
 
-        dashboard.app.transcriptor.fetch_transcript.assert_awaited_once_with(
+        dashboard.app.lexiflow.fetch_transcript.assert_awaited_once_with(
             5
         )
         dashboard.app.notify.assert_called_once_with(
@@ -1320,7 +1320,7 @@ def test_dashboard_check_and_fetch_poll_error_notifies(tmp_path):
     dashboard, patcher = _table_with_mock_app(Dashboard())
     try:
         dashboard.selected_items = [5]
-        dashboard.app.transcriptor.poll_transcription_status.side_effect = (
+        dashboard.app.lexiflow.poll_transcription_status.side_effect = (
             ValueError("boom")
         )
 
@@ -1329,7 +1329,7 @@ def test_dashboard_check_and_fetch_poll_error_notifies(tmp_path):
         dashboard.app.notify.assert_called_once_with(
             "Error polling status: boom", severity="error"
         )
-        dashboard.app.transcriptor.fetch_transcript.assert_not_called()
+        dashboard.app.lexiflow.fetch_transcript.assert_not_called()
     finally:
         patcher.stop()
 
@@ -1366,7 +1366,7 @@ def test_jobs_table_check_and_fetch_no_job_selected(tmp_path):
         jobs_table.app.notify.assert_called_once_with(
             "No job selected!", severity="error"
         )
-        jobs_table.app.transcriptor.poll_transcription_status.assert_not_called()
+        jobs_table.app.lexiflow.poll_transcription_status.assert_not_called()
     finally:
         patcher.stop()
 
@@ -1379,15 +1379,15 @@ def test_jobs_table_check_and_fetch_skips_poll_when_already_fetched(
         jobs_table.selected_items = [5]
         transcript_path = tmp_path / "TX001_transcript.txt"
         transcript_path.write_text("already here")
-        jobs_table.app.transcriptor.get_transcript_path = MagicMock(
+        jobs_table.app.lexiflow.get_transcript_path = MagicMock(
             return_value=transcript_path
         )
         jobs_table.refresh_table = MagicMock()
 
         asyncio.run(jobs_table._check_and_fetch_transcript())
 
-        jobs_table.app.transcriptor.poll_transcription_status.assert_not_called()
-        jobs_table.app.transcriptor.fetch_transcript.assert_not_called()
+        jobs_table.app.lexiflow.poll_transcription_status.assert_not_called()
+        jobs_table.app.lexiflow.fetch_transcript.assert_not_called()
         jobs_table.app.notify.assert_called_once_with(
             f"Transcript already fetched: {transcript_path}"
         )
@@ -1399,17 +1399,17 @@ def test_jobs_table_check_and_fetch_no_transcription_in_progress(tmp_path):
     jobs_table, patcher = _table_with_mock_app(JobsTable())
     try:
         jobs_table.selected_items = [5]
-        jobs_table.app.transcriptor.poll_transcription_status.return_value = (
+        jobs_table.app.lexiflow.poll_transcription_status.return_value = (
             None
         )
         jobs_table.refresh_table = MagicMock()
 
         asyncio.run(jobs_table._check_and_fetch_transcript())
 
-        jobs_table.app.transcriptor.poll_transcription_status.assert_awaited_once_with(
+        jobs_table.app.lexiflow.poll_transcription_status.assert_awaited_once_with(
             5
         )
-        jobs_table.app.transcriptor.fetch_transcript.assert_not_called()
+        jobs_table.app.lexiflow.fetch_transcript.assert_not_called()
         jobs_table.app.notify.assert_called_once_with(
             "No transcription in progress, or the provider poll failed.",
             severity="warning",
@@ -1423,14 +1423,14 @@ def test_jobs_table_check_and_fetch_reports_status_when_not_ready(tmp_path):
     jobs_table, patcher = _table_with_mock_app(JobsTable())
     try:
         jobs_table.selected_items = [5]
-        jobs_table.app.transcriptor.poll_transcription_status.return_value = (
+        jobs_table.app.lexiflow.poll_transcription_status.return_value = (
             "in_progress"
         )
         jobs_table.refresh_table = MagicMock()
 
         asyncio.run(jobs_table._check_and_fetch_transcript())
 
-        jobs_table.app.transcriptor.fetch_transcript.assert_not_called()
+        jobs_table.app.lexiflow.fetch_transcript.assert_not_called()
         jobs_table.app.notify.assert_called_once_with("Status: in_progress")
         jobs_table.refresh_table.assert_called_once()
     finally:
@@ -1441,18 +1441,18 @@ def test_jobs_table_check_and_fetch_fetches_when_transcribed(tmp_path):
     jobs_table, patcher = _table_with_mock_app(JobsTable())
     try:
         jobs_table.selected_items = [5]
-        jobs_table.app.transcriptor.poll_transcription_status.return_value = (
+        jobs_table.app.lexiflow.poll_transcription_status.return_value = (
             "transcribed"
         )
         transcript_path = tmp_path / "TX001_transcript.txt"
-        jobs_table.app.transcriptor.fetch_transcript.return_value = (
+        jobs_table.app.lexiflow.fetch_transcript.return_value = (
             transcript_path
         )
         jobs_table.refresh_table = MagicMock()
 
         asyncio.run(jobs_table._check_and_fetch_transcript())
 
-        jobs_table.app.transcriptor.fetch_transcript.assert_awaited_once_with(
+        jobs_table.app.lexiflow.fetch_transcript.assert_awaited_once_with(
             5
         )
         jobs_table.app.notify.assert_called_once_with(
@@ -1467,7 +1467,7 @@ def test_jobs_table_check_and_fetch_poll_error_notifies(tmp_path):
     jobs_table, patcher = _table_with_mock_app(JobsTable())
     try:
         jobs_table.selected_items = [5]
-        jobs_table.app.transcriptor.poll_transcription_status.side_effect = (
+        jobs_table.app.lexiflow.poll_transcription_status.side_effect = (
             ValueError("boom")
         )
 
@@ -1476,7 +1476,7 @@ def test_jobs_table_check_and_fetch_poll_error_notifies(tmp_path):
         jobs_table.app.notify.assert_called_once_with(
             "Error polling status: boom", severity="error"
         )
-        jobs_table.app.transcriptor.fetch_transcript.assert_not_called()
+        jobs_table.app.lexiflow.fetch_transcript.assert_not_called()
     finally:
         patcher.stop()
 
@@ -1514,7 +1514,7 @@ def test_dashboard_action_transcribe_job_pushes_document_processing_screen():
     mock_app_prop.return_value = MagicMock()
     try:
         job_data = {"id": 5, "job_number": "J1", "job_path": "/tmp/audio.mp3"}
-        dashboard.app.transcriptor.api.get_jobs.return_value = [job_data]
+        dashboard.app.lexiflow.api.get_jobs.return_value = [job_data]
         dashboard.selected_items = [5]
 
         dashboard.action_transcribe_job()
@@ -1536,7 +1536,7 @@ def test_jobs_table_action_transcribe_job_pushes_document_processing_screen():
     mock_app_prop.return_value = MagicMock()
     try:
         job_data = {"id": 5, "job_number": "J1", "job_path": "/tmp/audio.mp3"}
-        jobs_table.app.transcriptor.api.get_jobs.return_value = [job_data]
+        jobs_table.app.lexiflow.api.get_jobs.return_value = [job_data]
         jobs_table.selected_items = [5]
 
         jobs_table.action_transcribe_job()

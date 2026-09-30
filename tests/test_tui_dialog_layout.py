@@ -9,7 +9,7 @@ import pytest
 from textual.widgets import Button, Label
 
 import lexiflow.base as base_module
-from lexiflow.tui import AboutScreen, ConfirmDelete, TranscriptorTUI
+from lexiflow.tui import AboutScreen, ConfirmDelete, LexiFlowTUI
 
 
 @pytest.fixture
@@ -20,7 +20,7 @@ def isolated_app(tmp_path, monkeypatch):
     monkeypatch.setitem(
         base_module.DEFAULT_CONFIG, "base_dir", str(tmp_path / "data")
     )
-    return TranscriptorTUI()
+    return LexiFlowTUI()
 
 
 def _assert_centered_box(screen, box):

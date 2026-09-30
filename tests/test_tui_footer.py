@@ -9,7 +9,7 @@ import pytest
 from textual.widgets import Footer
 
 import lexiflow.base as base_module
-from lexiflow.tui import TranscriptorTUI
+from lexiflow.tui import LexiFlowTUI
 
 
 @pytest.fixture
@@ -21,8 +21,8 @@ def isolated_app(tmp_path, monkeypatch):
         base_module.DEFAULT_CONFIG, "base_dir", str(tmp_path / "data")
     )
 
-    app = TranscriptorTUI()
-    assert str(app.transcriptor.base_dir) == str(tmp_path / "data")
+    app = LexiFlowTUI()
+    assert str(app.lexiflow.base_dir) == str(tmp_path / "data")
     return app
 
 

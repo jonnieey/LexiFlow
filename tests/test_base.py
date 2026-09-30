@@ -9,11 +9,11 @@ import pytest
 import yaml
 
 from lexiflow.api import API
-from lexiflow.base import Transcriptor
+from lexiflow.base import LexiFlow
 from lexiflow.models import Config
 
 # Constants for testing
-TEST_BASE_DIR = Path(__file__).parent / "test_transcriptor_data"
+TEST_BASE_DIR = Path(__file__).parent / "test_lexiflow_data"
 CONFIG_FILE = TEST_BASE_DIR / "config.yaml"
 PROFILE_FILE = TEST_BASE_DIR / "profile.yaml"
 
@@ -63,31 +63,31 @@ def default_profile():
 
 
 @pytest.fixture
-def transcriptor(test_base_dir, clean_config, clean_profile, default_config):
-    # Create a fresh Transcriptor instance for each test
+def lexiflow(test_base_dir, clean_config, clean_profile, default_config):
+    # Create a fresh LexiFlow instance for each test
     config = Config(**default_config)
-    t = Transcriptor(config=config, config_file=CONFIG_FILE)
+    t = LexiFlow(config=config, config_file=CONFIG_FILE)
     return t
 
 
 def test_initialization(
-    transcriptor, test_base_dir, default_config, default_profile
+    lexiflow, test_base_dir, default_config, default_profile
 ):
-    """Test Transcriptor initializes with default config and profile"""
+    """Test LexiFlow initializes with default config and profile"""
     # Verify config
-    assert transcriptor.config.base_dir == str(test_base_dir)
-    assert transcriptor.config.date_format == default_config["date_format"]
+    assert lexiflow.config.base_dir == str(test_base_dir)
+    assert lexiflow.config.date_format == default_config["date_format"]
     assert CONFIG_FILE.exists()
 
     # Verify profile
-    assert transcriptor.profile.name == default_profile["name"]
-    assert transcriptor.profile.area == default_profile["area"]
-    assert transcriptor.profile.country == default_profile["country"]
+    assert lexiflow.profile.name == default_profile["name"]
+    assert lexiflow.profile.area == default_profile["area"]
+    assert lexiflow.profile.country == default_profile["country"]
     assert PROFILE_FILE.exists()
 
     # Verify API initialization
-    assert isinstance(transcriptor.api, API)
-    assert transcriptor.api.base_dir == test_base_dir
+    assert isinstance(lexiflow.api, API)
+    assert lexiflow.api.base_dir == test_base_dir
 
 
 def test_initialization_with_existing_config(test_base_dir, default_config):
@@ -96,10 +96,10 @@ def test_initialization_with_existing_config(test_base_dir, default_config):
     with open(CONFIG_FILE, "w") as f:
         yaml.dump(default_config, f)
 
-    transcriptor = Transcriptor(config_file=CONFIG_FILE)
+    lexiflow = LexiFlow(config_file=CONFIG_FILE)
 
-    assert transcriptor.config.base_dir == str(test_base_dir)
-    assert transcriptor.config.date_format == default_config["date_format"]
+    assert lexiflow.config.base_dir == str(test_base_dir)
+    assert lexiflow.config.date_format == default_config["date_format"]
 
 
 def test_initialization_with_existing_profile(test_base_dir, default_profile):
@@ -113,18 +113,18 @@ def test_initialization_with_existing_profile(test_base_dir, default_profile):
     with open(PROFILE_FILE, "w") as f:
         yaml.dump(profile_data, f)
 
-    transcriptor = Transcriptor(config_file=CONFIG_FILE)
+    lexiflow = LexiFlow(config_file=CONFIG_FILE)
 
-    assert transcriptor.profile.name == profile_data["name"]
-    assert transcriptor.profile.area == profile_data["area"]
-    assert transcriptor.profile.country == profile_data["country"]
+    assert lexiflow.profile.name == profile_data["name"]
+    assert lexiflow.profile.area == profile_data["area"]
+    assert lexiflow.profile.country == profile_data["country"]
 
 
-def test_save_config(transcriptor, test_base_dir):
+def test_save_config(lexiflow, test_base_dir):
     """Test saving config updates the file"""
     new_date_format = "%d-%m-%Y"
-    transcriptor.config.date_format = new_date_format
-    transcriptor.save_config(CONFIG_FILE)
+    lexiflow.config.date_format = new_date_format
+    lexiflow.save_config(CONFIG_FILE)
 
     # Verify file was updated
     with open(CONFIG_FILE, "r") as f:
@@ -132,11 +132,11 @@ def test_save_config(transcriptor, test_base_dir):
     assert saved_config["date_format"] == new_date_format
 
 
-def test_save_profile(transcriptor, test_base_dir):
+def test_save_profile(lexiflow, test_base_dir):
     """Test saving profile updates the file"""
     new_name = "Updated Name"
-    transcriptor.profile.name = new_name
-    transcriptor.save_profile(PROFILE_FILE)
+    lexiflow.profile.name = new_name
+    lexiflow.save_profile(PROFILE_FILE)
 
     # Verify file was updated
     with open(PROFILE_FILE, "r") as f:
@@ -144,15 +144,15 @@ def test_save_profile(transcriptor, test_base_dir):
     assert saved_profile["name"] == new_name
 
 
-def test_create_client(transcriptor, test_base_dir):
+def test_create_client(lexiflow, test_base_dir):
     """Test client creation with default rates"""
     client_name = "Test Client"
     client_email = "test@example.com"
 
-    transcriptor.create_client(name=client_name, email=client_email)
+    lexiflow.create_client(name=client_name, email=client_email)
 
     # Verify client was created in database
-    clients = transcriptor.api.get_clients(
+    clients = lexiflow.api.get_clients(
         conditions={"name": [("=", client_name)]}
     )
     assert len(clients) == 1
@@ -160,7 +160,7 @@ def test_create_client(transcriptor, test_base_dir):
     assert clients[0]["email"] == client_email
 
     # Verify rates were created
-    rates = transcriptor.api.get_rates(
+    rates = lexiflow.api.get_rates(
         conditions={"client_id": [("=", clients[0]["id"])]}
     )
     assert len(rates) == 1
@@ -174,21 +174,21 @@ def test_create_client(transcriptor, test_base_dir):
     assert (client_dir / "templates").exists()
 
 
-def test_create_client_with_custom_rates(transcriptor, test_base_dir):
+def test_create_client_with_custom_rates(lexiflow, test_base_dir):
     """Test client creation with custom rates"""
     client_name = "Custom Rate Client"
     client_email = "custom@example.com"
     custom_rates = {"normal": 0.5, "expedite": 0.7, "interpreted": 0.4}
 
-    transcriptor.create_client(
+    lexiflow.create_client(
         name=client_name, email=client_email, rates_dict=custom_rates
     )
 
     # Verify custom rates were set
-    clients = transcriptor.api.get_clients(
+    clients = lexiflow.api.get_clients(
         conditions={"name": [("=", client_name)]}
     )
-    rates = transcriptor.api.get_rates(
+    rates = lexiflow.api.get_rates(
         conditions={"client_id": [("=", clients[0]["id"])]}
     )
     assert rates[0]["normal"] == 0.5
@@ -196,7 +196,7 @@ def test_create_client_with_custom_rates(transcriptor, test_base_dir):
     assert rates[0]["interpreted"] == 0.4
 
 
-def test_create_job_dir(transcriptor, test_base_dir):
+def test_create_job_dir(lexiflow, test_base_dir):
     """Test job directory creation"""
     client_name = "JobDirTest"
     job_number = "JOB123"
@@ -204,9 +204,9 @@ def test_create_job_dir(transcriptor, test_base_dir):
     date_due = "2023-06-20"
 
     # First create the client
-    transcriptor.create_client(name=client_name, email="jobdir@test.com")
+    lexiflow.create_client(name=client_name, email="jobdir@test.com")
 
-    job_dir = transcriptor.create_job_dir(
+    job_dir = lexiflow.create_job_dir(
         client_name=client_name,
         job_number=job_number,
         date_received=date_received,
@@ -222,7 +222,7 @@ def test_create_job_dir(transcriptor, test_base_dir):
 
 @patch("lexiflow.base.shutil.copy")
 @patch("lexiflow.base.shutil.copytree")
-def test_mv_extract_job_file(mock_copytree, mock_copy, transcriptor):
+def test_mv_extract_job_file(mock_copytree, mock_copy, lexiflow):
     """Test job file movement/extraction"""
     test_file = Path("test_file.zip")
     test_dir = Path("test_dir")
@@ -233,17 +233,17 @@ def test_mv_extract_job_file(mock_copytree, mock_copy, transcriptor):
             mock_zip.return_value.__enter__.return_value.namelist.return_value = (
                 []
             )
-            transcriptor.mv_extract_job_file(test_file, test_dir)
+            lexiflow.mv_extract_job_file(test_file, test_dir)
             mock_zip.assert_called_once_with(test_file)
 
     # Test with regular file
     with patch("lexiflow.base.zipfile.is_zipfile", return_value=False):
-        transcriptor.mv_extract_job_file(test_file, test_dir)
+        lexiflow.mv_extract_job_file(test_file, test_dir)
         mock_copy.assert_called_once_with(test_file, test_dir)
 
 
 def test_mv_extract_job_file_rejects_path_traversal(
-    transcriptor, test_base_dir, caplog
+    lexiflow, test_base_dir, caplog
 ):
     """Zip members that escape the target directory must not be extracted."""
     zip_path = test_base_dir / "malicious.zip"
@@ -253,14 +253,14 @@ def test_mv_extract_job_file_rejects_path_traversal(
     with zipfile.ZipFile(zip_path, "w") as zf:
         zf.writestr("../evil.txt", "pwned")
 
-    transcriptor.mv_extract_job_file(zip_path, job_dir)
+    lexiflow.mv_extract_job_file(zip_path, job_dir)
 
     assert not (test_base_dir / "evil.txt").exists()
     assert "escapes target directory" in caplog.text
 
 
 def test_mv_extract_job_file_ignores_bare_root_zip_entry(
-    transcriptor, test_base_dir, caplog
+    lexiflow, test_base_dir, caplog
 ):
     """A zip member literally named '/' (a harmless top-level directory
     entry some zip tools include) must not be flagged as a path-traversal
@@ -275,19 +275,19 @@ def test_mv_extract_job_file_ignores_bare_root_zip_entry(
         zf.writestr("/", "")
         zf.writestr("audio.mp3", "fake audio content")
 
-    transcriptor.mv_extract_job_file(zip_path, job_dir)
+    lexiflow.mv_extract_job_file(zip_path, job_dir)
 
     assert "escapes target directory" not in caplog.text
     assert (job_dir / "audio.mp3").exists()
 
 
-def test_select_job_template(transcriptor, test_base_dir):
+def test_select_job_template(lexiflow, test_base_dir):
     """Test job template selection"""
     client_name = "TemplateTest"
-    transcriptor.create_client(name=client_name, email="template@test.com")
+    lexiflow.create_client(name=client_name, email="template@test.com")
 
     # Test with valid template
-    template_path = transcriptor.select_job_template(client_name, "zd")
+    template_path = lexiflow.select_job_template(client_name, "zd")
     assert template_path.exists()
     assert template_path.name == "Zoom Deposition Block Files.docx"
 
@@ -298,10 +298,10 @@ def test_select_job_template(transcriptor, test_base_dir):
     assert client_template_dir.exists()
 
 
-def test_generate_invoice(transcriptor):
+def test_generate_invoice(lexiflow):
     """Test invoice generation"""
     # Setup test client and jobs
-    client_id = transcriptor.api.add_client(
+    client_id = lexiflow.api.add_client(
         {"name": "InvoiceClient", "email": "invoice@test.com"}
     )
     job_data = {
@@ -320,14 +320,14 @@ def test_generate_invoice(transcriptor):
         "note": "Test invoice job",
         "date_submitted": "2023-01-05",
     }
-    transcriptor.api.add_job(job_data)
+    lexiflow.api.add_job(job_data)
 
     # Generate invoice
-    invoice_jobs = transcriptor.get_invoice_jobs(
+    invoice_jobs = lexiflow.get_invoice_jobs(
         client_id=client_id,
         conditions={"amount_paid": [("=", 0)]},
     )
-    html, client_name = transcriptor.generate_invoice(
+    html, client_name = lexiflow.generate_invoice(
         invoice_jobs,
         invoice_theme="blue",
     )
@@ -339,9 +339,9 @@ def test_generate_invoice(transcriptor):
 
 
 @patch("lexiflow.base.fetch_rate", return_value=128.36)
-def test_generate_invoice_with_conversion(mock_fetch_rate, transcriptor):
+def test_generate_invoice_with_conversion(mock_fetch_rate, lexiflow):
     """Invoices can be generated in the configured currency."""
-    client_id = transcriptor.api.add_client(
+    client_id = lexiflow.api.add_client(
         {"name": "ConvertClient", "email": "convert@test.com"}
     )
     job_data = {
@@ -360,14 +360,14 @@ def test_generate_invoice_with_conversion(mock_fetch_rate, transcriptor):
         "note": "Test converted invoice job",
         "date_submitted": "2023-01-05",
     }
-    transcriptor.api.add_job(job_data)
+    lexiflow.api.add_job(job_data)
 
-    transcriptor.config.invoice_currency = "KES"
-    invoice_jobs = transcriptor.get_invoice_jobs(
+    lexiflow.config.invoice_currency = "KES"
+    invoice_jobs = lexiflow.get_invoice_jobs(
         client_id=client_id,
         conditions={"amount_paid": [("=", 0)]},
     )
-    html, client_name = transcriptor.generate_invoice(
+    html, client_name = lexiflow.generate_invoice(
         invoice_jobs, invoice_theme="blue"
     )
 
@@ -379,12 +379,12 @@ def test_generate_invoice_with_conversion(mock_fetch_rate, transcriptor):
 
 
 @patch("lexiflow.base.htmlstr_to_pdf")
-def test_html_to_pdf(mock_htmlstr_to_pdf, transcriptor, test_base_dir):
+def test_html_to_pdf(mock_htmlstr_to_pdf, lexiflow, test_base_dir):
     """Test HTML to PDF conversion"""
     test_html = "<html><body>Test</body></html>"
     client_name = "PDFClient"
 
-    transcriptor.html_to_pdf(test_html, client_name)
+    lexiflow.html_to_pdf(test_html, client_name)
 
     # Verify directory was created
     invoice_dir = test_base_dir / "clients" / "PDFClient" / "invoices"
@@ -396,7 +396,7 @@ def test_html_to_pdf(mock_htmlstr_to_pdf, transcriptor, test_base_dir):
     mock_htmlstr_to_pdf.assert_called_once()
 
 
-def test_save_and_load_cutoffs(transcriptor, test_base_dir):
+def test_save_and_load_cutoffs(lexiflow, test_base_dir):
     """Test cutoff date saving and loading"""
     test_cutoffs = [
         ["Cutoff Date", "Deposit Date"],
@@ -405,7 +405,7 @@ def test_save_and_load_cutoffs(transcriptor, test_base_dir):
     ]
 
     # Save cutoffs
-    transcriptor.save_cutoffs(test_cutoffs)
+    lexiflow.save_cutoffs(test_cutoffs)
 
     # Verify file was created
     cutoff_file = (
@@ -414,13 +414,13 @@ def test_save_and_load_cutoffs(transcriptor, test_base_dir):
     assert cutoff_file.exists()
 
     # Load cutoffs
-    loaded_cutoffs = transcriptor.load_cutoffs()
+    loaded_cutoffs = lexiflow.load_cutoffs()
     assert len(loaded_cutoffs) == 3
     assert loaded_cutoffs[1][0] == date(2023, 1, 15)
     assert loaded_cutoffs[2][1] == date(2023, 2, 20)
 
 
-def test_select_cutoff_period(transcriptor):
+def test_select_cutoff_period(lexiflow):
     """Test cutoff period selection"""
     test_cutoffs = [
         [date(2023, 1, 15), date(2023, 1, 20)],
@@ -430,34 +430,34 @@ def test_select_cutoff_period(transcriptor):
 
     # Mock loaded cutoffs
     # Test first period
-    prev, curr = transcriptor.select_cutoff_period(1, cutoffs=test_cutoffs)
+    prev, curr = lexiflow.select_cutoff_period(1, cutoffs=test_cutoffs)
     assert prev is None
     assert curr == date(2023, 1, 15)
 
     # Test middle period
-    prev, curr = transcriptor.select_cutoff_period(2, cutoffs=test_cutoffs)
+    prev, curr = lexiflow.select_cutoff_period(2, cutoffs=test_cutoffs)
     assert prev == date(2023, 1, 15)
     assert curr == date(2023, 2, 15)
 
     # Test last period
-    prev, curr = transcriptor.select_cutoff_period(3, cutoffs=test_cutoffs)
+    prev, curr = lexiflow.select_cutoff_period(3, cutoffs=test_cutoffs)
     assert prev == date(2023, 2, 15)
     assert curr == date(2023, 3, 15)
 
 
-def test_delete_clients_with_purge(transcriptor, test_base_dir):
+def test_delete_clients_with_purge(lexiflow, test_base_dir):
     """Test client deletion with purge option"""
     client_name = "DeleteClient"
-    transcriptor.create_client(name=client_name, email="delete@test.com")
+    lexiflow.create_client(name=client_name, email="delete@test.com")
 
     # Verify client exists
-    clients = transcriptor.api.get_clients(
+    clients = lexiflow.api.get_clients(
         conditions={"name": [("=", client_name)]}
     )
     assert len(clients) == 1
 
     # Delete with purge
-    deleted = transcriptor.delete_clients(
+    deleted = lexiflow.delete_clients(
         conditions={"name": [("=", client_name)]}, purge=True
     )
 
@@ -469,10 +469,10 @@ def test_delete_clients_with_purge(transcriptor, test_base_dir):
     assert not client_dir.exists()
 
 
-def test_delete_jobs_with_purge(transcriptor, test_base_dir):
+def test_delete_jobs_with_purge(lexiflow, test_base_dir):
     """Test job deletion with purge option"""
     # Setup client and job
-    client_id = transcriptor.api.add_client(
+    client_id = lexiflow.api.add_client(
         {"name": "JobDeleteTest", "email": "jobdelete@test.com"}
     )
     job_data = {
@@ -491,14 +491,14 @@ def test_delete_jobs_with_purge(transcriptor, test_base_dir):
         "note": "Test job to delete",
         "date_submitted": "2023-01-05",
     }
-    job_id = transcriptor.api.add_job(job_data)
+    job_id = lexiflow.api.add_job(job_data)
 
     # Create dummy job directory
     job_dir = test_base_dir / "test_job_path"
     job_dir.mkdir(parents=True)
 
     # Delete with purge
-    deleted = transcriptor.delete_jobs(
+    deleted = lexiflow.delete_jobs(
         conditions={"id": [("=", job_id)]}, purge=True
     )
 
@@ -506,10 +506,10 @@ def test_delete_jobs_with_purge(transcriptor, test_base_dir):
     assert not job_dir.exists()
 
 
-def test_create_job_full_flow(transcriptor, test_base_dir):
+def test_create_job_full_flow(lexiflow, test_base_dir):
     client_name = "FullJob"
-    transcriptor.create_client(name=client_name, email="full@test.com")
-    client_id = transcriptor.api.get_clients(
+    lexiflow.create_client(name=client_name, email="full@test.com")
+    client_id = lexiflow.api.get_clients(
         conditions={"name": [("=", client_name)]}
     )[0]["id"]
 
@@ -541,20 +541,20 @@ def test_create_job_full_flow(transcriptor, test_base_dir):
             "lexiflow.base.next_non_existent_file",
             return_value=test_base_dir / "final_task.docx",
         ):
-            transcriptor.create_job(str(job_file), job_info, task_callback)
+            lexiflow.create_job(str(job_file), job_info, task_callback)
 
     # Verify job created
-    jobs = transcriptor.api.get_jobs(
+    jobs = lexiflow.api.get_jobs(
         conditions={"job_number": [("=", "FULL001")]}
     )
     assert len(jobs) == 1
     assert jobs[0]["amount"] == 4.0  # 10 * 0.4
 
 
-def test_get_summary_invoice_jobs(transcriptor):
+def test_get_summary_invoice_jobs(lexiflow):
     client_name = "SummaryClient"
-    transcriptor.create_client(name=client_name, email="summary@test.com")
-    client_id = transcriptor.api.get_clients(
+    lexiflow.create_client(name=client_name, email="summary@test.com")
+    client_id = lexiflow.api.get_clients(
         conditions={"name": [("=", client_name)]}
     )[0]["id"]
 
@@ -575,20 +575,20 @@ def test_get_summary_invoice_jobs(transcriptor):
         "total_quantity": 1,
         "job_rate": 0.4,
     }
-    transcriptor.api.add_job(job1)
+    lexiflow.api.add_job(job1)
 
     # Mock cutoffs
     cutoffs = [
         ["Cutoff", "Deposit"],
         [date(2023, 1, 31), date(2023, 2, 5)],
     ]
-    with patch.object(transcriptor, "load_cutoffs", return_value=cutoffs):
+    with patch.object(lexiflow, "load_cutoffs", return_value=cutoffs):
         with patch.object(
-            transcriptor,
+            lexiflow,
             "select_cutoff_period",
             return_value=(date(2023, 1, 1), date(2023, 1, 31)),
         ):
-            summary = transcriptor.get_summary_invoice_jobs(
+            summary = lexiflow.get_summary_invoice_jobs(
                 client_id, year=2023
             )
 
@@ -600,9 +600,9 @@ def test_get_summary_invoice_jobs(transcriptor):
     assert summary[client_name][0]["total"] == 10.0
 
 
-def test_generate_csv_invoice(transcriptor, test_base_dir):
+def test_generate_csv_invoice(lexiflow, test_base_dir):
     client_name = "CSVClient"
-    transcriptor.create_client(name=client_name, email="csv@test.com")
+    lexiflow.create_client(name=client_name, email="csv@test.com")
 
     jobs = [
         {
@@ -614,44 +614,44 @@ def test_generate_csv_invoice(transcriptor, test_base_dir):
         }
     ]
 
-    transcriptor.generate_csv_invoice(jobs, client_name)
+    lexiflow.generate_csv_invoice(jobs, client_name)
 
     csv_dir = test_base_dir / "clients" / "CSVClient" / "invoices" / "csv"
     assert csv_dir.exists()
     assert len(list(csv_dir.glob("*.csv"))) == 1
 
 
-def test_purge_job_files(transcriptor, test_base_dir):
+def test_purge_job_files(lexiflow, test_base_dir):
     job_path = test_base_dir / "job_files" / "audio.mp3"
     job_path.parent.mkdir(parents=True)
     job_path.touch()
 
     jobs = [{"job_path": str(job_path)}]
 
-    transcriptor.purge_job_files(jobs)
+    lexiflow.purge_job_files(jobs)
     assert not job_path.exists()
 
 
-def test_get_invoice_jobs_no_id(transcriptor):
-    assert transcriptor.get_invoice_jobs(None) == ("", "")
+def test_get_invoice_jobs_no_id(lexiflow):
+    assert lexiflow.get_invoice_jobs(None) == ("", "")
 
 
 def test_get_invoice_jobs_raw_sql_rejects_invalid_client_id(
-    transcriptor, caplog
+    lexiflow, caplog
 ):
     """A non-numeric client_id must not be interpolated into raw SQL."""
-    result = transcriptor.get_invoice_jobs(
+    result = lexiflow.get_invoice_jobs(
         client_id="1 OR 1=1", raw_sql_stmt="WHERE 1=1"
     )
     assert result is None
     assert "Invalid client_id" in caplog.text
 
 
-def test_get_invoice_jobs_raw_sql_accepts_numeric_client_id(transcriptor):
-    client_id = transcriptor.api.add_client(
+def test_get_invoice_jobs_raw_sql_accepts_numeric_client_id(lexiflow):
+    client_id = lexiflow.api.add_client(
         {"name": "RawSqlClient", "email": "raw@test.com"}
     )
-    transcriptor.api.add_job(
+    lexiflow.api.add_job(
         {
             "client_id": client_id,
             "date_received": "2023-01-01",
@@ -670,7 +670,7 @@ def test_get_invoice_jobs_raw_sql_accepts_numeric_client_id(transcriptor):
         }
     )
     # client_id arrives as a string, mirroring the CLI's -c flag (untyped).
-    result = transcriptor.get_invoice_jobs(
+    result = lexiflow.get_invoice_jobs(
         client_id=str(client_id), raw_sql_stmt="WHERE 1=1"
     )
     assert result is not None
@@ -678,19 +678,19 @@ def test_get_invoice_jobs_raw_sql_accepts_numeric_client_id(transcriptor):
     assert result[0]["job_number"] == "RSQL001"
 
 
-def test_get_jobs_by_job_numbers_rejects_invalid_client_id(transcriptor):
-    result = transcriptor.get_jobs_by_job_numbers(
+def test_get_jobs_by_job_numbers_rejects_invalid_client_id(lexiflow):
+    result = lexiflow.get_jobs_by_job_numbers(
         "1; DROP TABLE jobs", ["J1"]
     )
     assert result == []
 
 
-def test_get_jobs_by_job_numbers_escapes_quotes_in_job_number(transcriptor):
-    client_id = transcriptor.api.add_client(
+def test_get_jobs_by_job_numbers_escapes_quotes_in_job_number(lexiflow):
+    client_id = lexiflow.api.add_client(
         {"name": "QuoteClient", "email": "quote@test.com"}
     )
     quoted_job_number = "O'Brien-001"
-    transcriptor.api.add_job(
+    lexiflow.api.add_job(
         {
             "client_id": client_id,
             "date_received": "2023-01-01",
@@ -710,79 +710,79 @@ def test_get_jobs_by_job_numbers_escapes_quotes_in_job_number(transcriptor):
 
     # A job number containing a single quote must round-trip correctly
     # instead of breaking the SQL string literal it's embedded in.
-    result = transcriptor.get_jobs_by_job_numbers(
+    result = lexiflow.get_jobs_by_job_numbers(
         str(client_id), [quoted_job_number]
     )
     assert len(result) == 1
     assert result[0]["job_number"] == quoted_job_number
 
 
-def test_generate_invoice_no_jobs(transcriptor):
-    assert transcriptor.generate_invoice([]) == ("", "")
+def test_generate_invoice_no_jobs(lexiflow):
+    assert lexiflow.generate_invoice([]) == ("", "")
 
 
-def test_get_summary_invoice_jobs_no_id(transcriptor):
+def test_get_summary_invoice_jobs_no_id(lexiflow):
     with patch.object(
-        transcriptor, "load_cutoffs", return_value=[["Cutoff", "Deposit"]]
+        lexiflow, "load_cutoffs", return_value=[["Cutoff", "Deposit"]]
     ):
-        assert transcriptor.get_summary_invoice_jobs(None) == {}
+        assert lexiflow.get_summary_invoice_jobs(None) == {}
 
 
-def test_get_summary_invoice_jobs_no_client(transcriptor):
+def test_get_summary_invoice_jobs_no_client(lexiflow):
     with patch.object(
-        transcriptor, "load_cutoffs", return_value=[["Cutoff", "Deposit"]]
+        lexiflow, "load_cutoffs", return_value=[["Cutoff", "Deposit"]]
     ):
-        assert transcriptor.get_summary_invoice_jobs(999) == {}
+        assert lexiflow.get_summary_invoice_jobs(999) == {}
 
 
-def test_mv_extract_job_file_error(transcriptor):
+def test_mv_extract_job_file_error(lexiflow):
     # Pass a non-existent file to trigger error (it logs but doesn't raise usually)
     # Actually mv_extract_job_file uses shutil.copy which raises.
-    # But wait, Transcriptor.mv_extract_job_file:
+    # But wait, LexiFlow.mv_extract_job_file:
     # if zipfile.is_zipfile(job_file):
     #    try: ... except Exception as e: logger.error(...)
     # else: shutil.copy(job_file, job_dir)
 
     with pytest.raises(FileNotFoundError):
-        transcriptor.mv_extract_job_file("non_existent.zip", "/tmp")
+        lexiflow.mv_extract_job_file("non_existent.zip", "/tmp")
 
 
-def test_create_job_no_client(transcriptor):
+def test_create_job_no_client(lexiflow):
     # Should log error and return
-    transcriptor.create_job("file.mp3", {"client_id": 999}, lambda x: {})
+    lexiflow.create_job("file.mp3", {"client_id": 999}, lambda x: {})
 
 
-def test_load_cutoffs_not_found(transcriptor):
+def test_load_cutoffs_not_found(lexiflow):
     # Pass a non-existent file
     with pytest.raises(FileNotFoundError):
-        transcriptor.load_cutoffs(file_path="non_existent.csv")
+        lexiflow.load_cutoffs(file_path="non_existent.csv")
 
 
-def test_select_cutoff_period_first_year_prev(transcriptor, test_base_dir):
+def test_select_cutoff_period_first_year_prev(lexiflow, test_base_dir):
     # Test deposit_date_idx == 0 and previous year cutoffs logic
     cutoffs = [["Cutoff", "Deposit"], [date(2023, 1, 15), date(2023, 1, 20)]]
     # It is called 2 times total:
     # 1. cutoff_deposit_pairs = self.load_cutoffs(year=year)[1:]
     # 2. previous_year_cutoffs = self.load_cutoffs(year=previous_year)[1:]
     with patch.object(
-        transcriptor,
+        lexiflow,
         "load_cutoffs",
         side_effect=[cutoffs, Exception("no 2022")],
     ):
-        prev, curr = transcriptor.select_cutoff_period(1, cutoffs=None)
+        prev, curr = lexiflow.select_cutoff_period(1, cutoffs=None)
         assert prev is None
         assert curr == date(2023, 1, 15)
 
 
-def test_update_jobs_sync_files(transcriptor, test_base_dir):
+def test_update_jobs_sync_files(lexiflow, test_base_dir):
     client_name = "SyncClient"
-    transcriptor.create_client(name=client_name, email="sync@test.com")
-    client_id = transcriptor.api.get_clients(
+    lexiflow.create_client(name=client_name, email="sync@test.com")
+    client_id = lexiflow.api.get_clients(
         conditions={"name": [("=", client_name)]}
     )[0]["id"]
 
     # Create a job with a file
-    job_dir = transcriptor.create_job_dir(
+    job_dir = lexiflow.create_job_dir(
         client_name, "SYNC001", "2023-01-01", "2023-01-10"
     )
     job_file = job_dir / "task.mp3"
@@ -801,78 +801,78 @@ def test_update_jobs_sync_files(transcriptor, test_base_dir):
         "total_quantity": 0,
         "job_rate": 0,
     }
-    job_id = transcriptor.api.add_job(job_data)
+    job_id = lexiflow.api.add_job(job_data)
 
     # Update date_received - should trigger directory move
     new_date = "2023-02-01"
-    transcriptor.update_jobs(
+    lexiflow.update_jobs(
         conditions={"id": [("=", job_id)]}, values={"date_received": new_date}
     )
 
     # Verify new directory exists
-    new_job_dir = transcriptor.create_job_dir(
+    new_job_dir = lexiflow.create_job_dir(
         client_name, "SYNC001", new_date, "2023-01-10"
     )
     assert new_job_dir.exists()
     assert (new_job_dir / "task.mp3").exists()
 
 
-def test_write_config_exception(transcriptor):
+def test_write_config_exception(lexiflow):
     with patch(
         "lexiflow.models.Config.write",
         side_effect=Exception("Write error"),
     ):
         with pytest.raises(RuntimeError):
-            transcriptor._write_config()
+            lexiflow._write_config()
 
 
-def test_write_profile_exception(transcriptor):
+def test_write_profile_exception(lexiflow):
     with patch(
         "lexiflow.models.Profile.write",
         side_effect=Exception("Write error"),
     ):
         with pytest.raises(RuntimeError):
-            transcriptor._write_profile()
+            lexiflow._write_profile()
 
 
-def test_load_profile_exception(transcriptor):
+def test_load_profile_exception(lexiflow):
     # We need to ensure _profile_file_exists returns True first
     with patch.object(
-        transcriptor, "_profile_file_exists", return_value=True
+        lexiflow, "_profile_file_exists", return_value=True
     ):
         with patch(
             "lexiflow.base.Profile.from_yaml",
             side_effect=Exception("Load error"),
         ):
             with pytest.raises(RuntimeError):
-                transcriptor._load_profile()
+                lexiflow._load_profile()
 
 
-def test_mv_extract_job_file_zip_error(transcriptor, caplog):
+def test_mv_extract_job_file_zip_error(lexiflow, caplog):
     with patch("zipfile.is_zipfile", return_value=True):
         with patch("zipfile.ZipFile", side_effect=Exception("Zip error")):
-            transcriptor.mv_extract_job_file("bad.zip", "dest")
+            lexiflow.mv_extract_job_file("bad.zip", "dest")
             assert "Could not extract zip file" in caplog.text
 
 
-def test_create_job_client_not_found(transcriptor, caplog):
-    transcriptor.create_job("job.mp3", {"client_id": 99999}, lambda x: {})
+def test_create_job_client_not_found(lexiflow, caplog):
+    lexiflow.create_job("job.mp3", {"client_id": 99999}, lambda x: {})
     assert "No client found" in caplog.text
 
 
-def test_create_job_no_task_info(transcriptor, test_base_dir):
+def test_create_job_no_task_info(lexiflow, test_base_dir):
     # Setup valid client
-    cid = transcriptor.api.add_client({"name": "NoTask", "email": "n@t.com"})
+    cid = lexiflow.api.add_client({"name": "NoTask", "email": "n@t.com"})
 
     # Mock create_job_dir to avoid fs ops
-    with patch.object(transcriptor, "create_job_dir"):
+    with patch.object(lexiflow, "create_job_dir"):
         # Mock get_media_files to return something
         with patch(
             "lexiflow.base.get_media_files",
             return_value=[Path("file.mp3")],
         ):
             # task_callback returns None
-            transcriptor.create_job(
+            lexiflow.create_job(
                 "job.mp3",
                 {
                     "client_id": cid,
@@ -884,52 +884,52 @@ def test_create_job_no_task_info(transcriptor, test_base_dir):
             )
 
     # Verify no job added
-    jobs = transcriptor.api.get_jobs(conditions={"client_id": [("=", cid)]})
+    jobs = lexiflow.api.get_jobs(conditions={"client_id": [("=", cid)]})
     assert len(jobs) == 0
 
 
-def test_get_where_clause_none(transcriptor):
-    assert transcriptor._get_where_clause_from_update_sql(None) is None
+def test_get_where_clause_none(lexiflow):
+    assert lexiflow._get_where_clause_from_update_sql(None) is None
 
 
-def test_get_update_client_name_raw(transcriptor):
-    cid = transcriptor.api.add_client(
+def test_get_update_client_name_raw(lexiflow):
+    cid = lexiflow.api.add_client(
         {"name": "RawClient", "email": "r@c.com"}
     )
-    name = transcriptor._get_update_client_name(
+    name = lexiflow._get_update_client_name(
         None, None, f"SET client_id={cid} WHERE id=1"
     )
     assert name == "RawClient"
 
 
-def test_read_invoice_counter_malformed(transcriptor, tmp_path):
+def test_read_invoice_counter_malformed(lexiflow, tmp_path):
     f = tmp_path / "counter"
     f.write_text("invalid")
     with pytest.raises(ValueError):
-        transcriptor.read_invoice_counter(f)
+        lexiflow.read_invoice_counter(f)
 
 
-def test_increase_invoice_counter_malformed(transcriptor, tmp_path):
+def test_increase_invoice_counter_malformed(lexiflow, tmp_path):
     f = tmp_path / "counter"
     f.write_text("invalid")
-    transcriptor.increase_invoice_counter(f)
+    lexiflow.increase_invoice_counter(f)
     assert f.read_text() == "00002"
 
 
-def test_purge_job_files_exception(transcriptor, test_base_dir, caplog):
+def test_purge_job_files_exception(lexiflow, test_base_dir, caplog):
     # Create a file that fails to unlink
     f = test_base_dir / "protected.mp3"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.touch()
     with patch("pathlib.Path.unlink", side_effect=OSError("Access denied")):
-        transcriptor.purge_job_files([{"job_path": str(f)}])
+        lexiflow.purge_job_files([{"job_path": str(f)}])
         assert "Error deleting file" in caplog.text
 
 
-def test_update_jobs_raw_sql_set_path(transcriptor):
-    cid = transcriptor.api.add_client({"name": "SetPath", "email": "s@p.com"})
+def test_update_jobs_raw_sql_set_path(lexiflow):
+    cid = lexiflow.api.add_client({"name": "SetPath", "email": "s@p.com"})
     # Add job_type="Normal"
-    jid = transcriptor.api.add_job(
+    jid = lexiflow.api.add_job(
         {
             "client_id": cid,
             "job_number": "SP1",
@@ -946,10 +946,10 @@ def test_update_jobs_raw_sql_set_path(transcriptor):
     )
 
     with patch.object(
-        transcriptor, "_sync_job_files", return_value="/tmp/new/file.mp3"
+        lexiflow, "_sync_job_files", return_value="/tmp/new/file.mp3"
     ):
-        with patch.object(transcriptor.api, "update_jobs") as mock_update:
-            transcriptor.update_jobs(
+        with patch.object(lexiflow.api, "update_jobs") as mock_update:
+            lexiflow.update_jobs(
                 raw_sql_stmt=f"SET status='Done' WHERE id={jid}"
             )
             # Check if raw_sql_stmt was modified
@@ -960,14 +960,14 @@ def test_update_jobs_raw_sql_set_path(transcriptor):
             )
 
 
-def test_delete_jobs_raw_sql(transcriptor):
+def test_delete_jobs_raw_sql(lexiflow):
     # Mock api.delete_jobs to return list
     with patch.object(
-        transcriptor.api,
+        lexiflow.api,
         "delete_jobs",
         return_value=[{"job_path": "/tmp/j1"}],
     ) as mock_del:
-        transcriptor.delete_jobs(raw_sql_stmt="WHERE id=1", purge=False)
+        lexiflow.delete_jobs(raw_sql_stmt="WHERE id=1", purge=False)
         mock_del.assert_called_with(
             conditions=None, raw_sql_stmt="WHERE id=1"
         )
@@ -976,9 +976,9 @@ def test_delete_jobs_raw_sql(transcriptor):
 # -------- transcription-provider wiring (Phase 2) --------
 
 
-def _make_transcription_job(transcriptor, test_base_dir, **overrides):
+def _make_transcription_job(lexiflow, test_base_dir, **overrides):
     unique = datetime.now().timestamp()
-    client_id = transcriptor.api.add_client(
+    client_id = lexiflow.api.add_client(
         {
             "name": overrides.pop(
                 "client_name", f"TranscriptionClient {unique}"
@@ -1004,12 +1004,12 @@ def _make_transcription_job(transcriptor, test_base_dir, **overrides):
         "note": "",
     }
     job_data.update(overrides)
-    job_id = transcriptor.api.add_job(job_data)
+    job_id = lexiflow.api.add_job(job_data)
     return job_id, job_file
 
 
-def test_submit_transcription_updates_job_row(transcriptor, test_base_dir):
-    job_id, job_file = _make_transcription_job(transcriptor, test_base_dir)
+def test_submit_transcription_updates_job_row(lexiflow, test_base_dir):
+    job_id, job_file = _make_transcription_job(lexiflow, test_base_dir)
 
     mock_service = AsyncMock()
     mock_service.submit_job.return_value = "ext-123"
@@ -1018,7 +1018,7 @@ def test_submit_transcription_updates_job_row(transcriptor, test_base_dir):
         "lexiflow.base.get_service", return_value=mock_service
     ) as mock_get_service:
         external_id = asyncio.run(
-            transcriptor.submit_transcription(job_id, "revai")
+            lexiflow.submit_transcription(job_id, "revai")
         )
 
     assert external_id == "ext-123"
@@ -1028,20 +1028,20 @@ def test_submit_transcription_updates_job_row(transcriptor, test_base_dir):
     )
     mock_service.close.assert_awaited_once()
 
-    job = transcriptor.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
     assert job["provider"] == "revai"
     assert job["external_job_id"] == "ext-123"
     assert job["transcription_status"] == "in_progress"
 
 
-def test_submit_transcription_passes_vocabulary(transcriptor, test_base_dir):
-    job_id, job_file = _make_transcription_job(transcriptor, test_base_dir)
+def test_submit_transcription_passes_vocabulary(lexiflow, test_base_dir):
+    job_id, job_file = _make_transcription_job(lexiflow, test_base_dir)
     mock_service = AsyncMock()
     mock_service.submit_job.return_value = "ext-1"
 
     with patch("lexiflow.base.get_service", return_value=mock_service):
         asyncio.run(
-            transcriptor.submit_transcription(
+            lexiflow.submit_transcription(
                 job_id, "revai", additional_vocabulary=["Plaintiff"]
             )
         )
@@ -1052,9 +1052,9 @@ def test_submit_transcription_passes_vocabulary(transcriptor, test_base_dir):
 
 
 def test_submit_transcription_runs_db_calls_in_thread(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
-    job_id, job_file = _make_transcription_job(transcriptor, test_base_dir)
+    job_id, job_file = _make_transcription_job(lexiflow, test_base_dir)
     mock_service = AsyncMock()
     mock_service.submit_job.return_value = "ext-123"
 
@@ -1062,7 +1062,7 @@ def test_submit_transcription_runs_db_calls_in_thread(
         with patch(
             "lexiflow.base.asyncio.to_thread", wraps=asyncio.to_thread
         ) as mock_to_thread:
-            asyncio.run(transcriptor.submit_transcription(job_id, "revai"))
+            asyncio.run(lexiflow.submit_transcription(job_id, "revai"))
 
     names = [c.args[0].__name__ for c in mock_to_thread.call_args_list]
     assert "_get_transcription_job" in names
@@ -1070,9 +1070,9 @@ def test_submit_transcription_runs_db_calls_in_thread(
 
 
 def test_submit_transcription_honors_file_path_override(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
-    job_id, job_file = _make_transcription_job(transcriptor, test_base_dir)
+    job_id, job_file = _make_transcription_job(lexiflow, test_base_dir)
     override_file = test_base_dir / "override.mp3"
     override_file.write_text("other audio")
     mock_service = AsyncMock()
@@ -1080,7 +1080,7 @@ def test_submit_transcription_honors_file_path_override(
 
     with patch("lexiflow.base.get_service", return_value=mock_service):
         external_id = asyncio.run(
-            transcriptor.submit_transcription(
+            lexiflow.submit_transcription(
                 job_id, "revai", file_path=override_file
             )
         )
@@ -1089,50 +1089,50 @@ def test_submit_transcription_honors_file_path_override(
     mock_service.submit_job.assert_awaited_once_with(
         override_file, additional_vocabulary=None
     )
-    job = transcriptor.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
     assert job["external_job_id"] == "ext-9"
 
 
 def test_submit_transcription_override_missing_file_raises(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
-    job_id, job_file = _make_transcription_job(transcriptor, test_base_dir)
+    job_id, job_file = _make_transcription_job(lexiflow, test_base_dir)
     missing = test_base_dir / "nope.mp3"
 
     with pytest.raises(FileNotFoundError):
         asyncio.run(
-            transcriptor.submit_transcription(
+            lexiflow.submit_transcription(
                 job_id, "revai", file_path=missing
             )
         )
 
 
-def test_submit_transcription_missing_job_raises(transcriptor):
+def test_submit_transcription_missing_job_raises(lexiflow):
     with pytest.raises(ValueError, match="No job found"):
-        asyncio.run(transcriptor.submit_transcription(999999, "revai"))
+        asyncio.run(lexiflow.submit_transcription(999999, "revai"))
 
 
-def test_submit_transcription_missing_file_raises(transcriptor, test_base_dir):
-    job_id, job_file = _make_transcription_job(transcriptor, test_base_dir)
+def test_submit_transcription_missing_file_raises(lexiflow, test_base_dir):
+    job_id, job_file = _make_transcription_job(lexiflow, test_base_dir)
     job_file.unlink()
 
     with pytest.raises(FileNotFoundError):
-        asyncio.run(transcriptor.submit_transcription(job_id, "revai"))
+        asyncio.run(lexiflow.submit_transcription(job_id, "revai"))
 
 
-def test_get_job_directory_returns_job_path_parent(transcriptor, test_base_dir):
-    job_id, job_file = _make_transcription_job(transcriptor, test_base_dir)
-    assert transcriptor.get_job_directory(job_id) == job_file.parent
+def test_get_job_directory_returns_job_path_parent(lexiflow, test_base_dir):
+    job_id, job_file = _make_transcription_job(lexiflow, test_base_dir)
+    assert lexiflow.get_job_directory(job_id) == job_file.parent
 
 
-def test_get_job_directory_missing_job_raises(transcriptor):
+def test_get_job_directory_missing_job_raises(lexiflow):
     with pytest.raises(ValueError, match="No job found"):
-        transcriptor.get_job_directory(999999)
+        lexiflow.get_job_directory(999999)
 
 
-def test_poll_transcription_status_updates_job(transcriptor, test_base_dir):
+def test_poll_transcription_status_updates_job(lexiflow, test_base_dir):
     job_id, _ = _make_transcription_job(
-        transcriptor,
+        lexiflow,
         test_base_dir,
         provider="revai",
         external_job_id="ext-123",
@@ -1146,31 +1146,31 @@ def test_poll_transcription_status_updates_job(transcriptor, test_base_dir):
     }
 
     with patch("lexiflow.base.get_service", return_value=mock_service):
-        status = asyncio.run(transcriptor.poll_transcription_status(job_id))
+        status = asyncio.run(lexiflow.poll_transcription_status(job_id))
 
     assert status == "transcribed"
     mock_service.get_job_status.assert_awaited_once_with("ext-123")
-    job = transcriptor.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
     assert job["transcription_status"] == "transcribed"
 
 
 def test_poll_transcription_status_no_provider_returns_none(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
-    job_id, _ = _make_transcription_job(transcriptor, test_base_dir)
+    job_id, _ = _make_transcription_job(lexiflow, test_base_dir)
 
     with patch("lexiflow.base.get_service") as mock_get_service:
-        status = asyncio.run(transcriptor.poll_transcription_status(job_id))
+        status = asyncio.run(lexiflow.poll_transcription_status(job_id))
 
     assert status is None
     mock_get_service.assert_not_called()
 
 
 def test_poll_transcription_status_runs_db_calls_in_thread(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
     job_id, _ = _make_transcription_job(
-        transcriptor,
+        lexiflow,
         test_base_dir,
         provider="revai",
         external_job_id="ext-123",
@@ -1182,7 +1182,7 @@ def test_poll_transcription_status_runs_db_calls_in_thread(
         with patch(
             "lexiflow.base.asyncio.to_thread", wraps=asyncio.to_thread
         ) as mock_to_thread:
-            asyncio.run(transcriptor.poll_transcription_status(job_id))
+            asyncio.run(lexiflow.poll_transcription_status(job_id))
 
     names = [c.args[0].__name__ for c in mock_to_thread.call_args_list]
     assert "_get_transcription_job" in names
@@ -1190,10 +1190,10 @@ def test_poll_transcription_status_runs_db_calls_in_thread(
 
 
 def test_poll_transcription_status_failed_poll_returns_none(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
     job_id, _ = _make_transcription_job(
-        transcriptor,
+        lexiflow,
         test_base_dir,
         provider="revai",
         external_job_id="ext-123",
@@ -1202,18 +1202,18 @@ def test_poll_transcription_status_failed_poll_returns_none(
     mock_service.get_job_status.return_value = None
 
     with patch("lexiflow.base.get_service", return_value=mock_service):
-        status = asyncio.run(transcriptor.poll_transcription_status(job_id))
+        status = asyncio.run(lexiflow.poll_transcription_status(job_id))
 
     assert status is None
-    job = transcriptor.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
     assert job["transcription_status"] is None
 
 
 def test_fetch_transcript_writes_file_and_updates_status(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
     job_id, job_file = _make_transcription_job(
-        transcriptor,
+        lexiflow,
         test_base_dir,
         provider="revai",
         external_job_id="ext-123",
@@ -1223,20 +1223,20 @@ def test_fetch_transcript_writes_file_and_updates_status(
     mock_service.get_transcript.return_value = "Hello, this is the transcript."
 
     with patch("lexiflow.base.get_service", return_value=mock_service):
-        transcript_path = asyncio.run(transcriptor.fetch_transcript(job_id))
+        transcript_path = asyncio.run(lexiflow.fetch_transcript(job_id))
 
     assert transcript_path == job_file.parent / "TX001_transcript.txt"
     assert transcript_path.read_text() == "Hello, this is the transcript."
     mock_service.get_transcript.assert_awaited_once_with(
         "ext-123", metadata=None
     )
-    job = transcriptor.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
     assert job["transcription_status"] == "transcribed"
 
 
-def test_fetch_transcript_runs_db_calls_in_thread(transcriptor, test_base_dir):
+def test_fetch_transcript_runs_db_calls_in_thread(lexiflow, test_base_dir):
     job_id, _ = _make_transcription_job(
-        transcriptor,
+        lexiflow,
         test_base_dir,
         provider="revai",
         external_job_id="ext-123",
@@ -1248,16 +1248,16 @@ def test_fetch_transcript_runs_db_calls_in_thread(transcriptor, test_base_dir):
         with patch(
             "lexiflow.base.asyncio.to_thread", wraps=asyncio.to_thread
         ) as mock_to_thread:
-            asyncio.run(transcriptor.fetch_transcript(job_id))
+            asyncio.run(lexiflow.fetch_transcript(job_id))
 
     names = [c.args[0].__name__ for c in mock_to_thread.call_args_list]
     assert "_get_transcription_job" in names
     assert "update_jobs" in names
 
 
-def test_fetch_transcript_passes_metadata(transcriptor, test_base_dir):
+def test_fetch_transcript_passes_metadata(lexiflow, test_base_dir):
     job_id, _ = _make_transcription_job(
-        transcriptor,
+        lexiflow,
         test_base_dir,
         provider="notebooklm",
         external_job_id="src-1",
@@ -1267,55 +1267,55 @@ def test_fetch_transcript_passes_metadata(transcriptor, test_base_dir):
     metadata = {"WITNESS_NAME": "Jane Doe"}
 
     with patch("lexiflow.base.get_service", return_value=mock_service):
-        asyncio.run(transcriptor.fetch_transcript(job_id, metadata=metadata))
+        asyncio.run(lexiflow.fetch_transcript(job_id, metadata=metadata))
 
     mock_service.get_transcript.assert_awaited_once_with(
         "src-1", metadata=metadata
     )
 
 
-def test_fetch_transcript_missing_provider_raises(transcriptor, test_base_dir):
-    job_id, _ = _make_transcription_job(transcriptor, test_base_dir)
+def test_fetch_transcript_missing_provider_raises(lexiflow, test_base_dir):
+    job_id, _ = _make_transcription_job(lexiflow, test_base_dir)
 
     with pytest.raises(ValueError, match="no provider/external_job_id"):
-        asyncio.run(transcriptor.fetch_transcript(job_id))
+        asyncio.run(lexiflow.fetch_transcript(job_id))
 
 
 def test_get_transcript_path_matches_fetch_transcript_output(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
     job_id, job_file = _make_transcription_job(
-        transcriptor,
+        lexiflow,
         test_base_dir,
         provider="revai",
         external_job_id="ext-123",
     )
 
-    path = transcriptor.get_transcript_path(job_id)
+    path = lexiflow.get_transcript_path(job_id)
 
     assert path == job_file.parent / "TX001_transcript.txt"
 
 
-def test_get_transcript_path_missing_job_raises(transcriptor):
+def test_get_transcript_path_missing_job_raises(lexiflow):
     with pytest.raises(ValueError, match="No job found"):
-        transcriptor.get_transcript_path(999999)
+        lexiflow.get_transcript_path(999999)
 
 
 # -------- polling metadata (last_polled_at / last_error) --------
 
 
 def test_submit_transcription_records_error_and_reraises(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
-    job_id, _ = _make_transcription_job(transcriptor, test_base_dir)
+    job_id, _ = _make_transcription_job(lexiflow, test_base_dir)
     mock_service = AsyncMock()
     mock_service.submit_job.side_effect = RuntimeError("provider unreachable")
 
     with patch("lexiflow.base.get_service", return_value=mock_service):
         with pytest.raises(RuntimeError, match="provider unreachable"):
-            asyncio.run(transcriptor.submit_transcription(job_id, "revai"))
+            asyncio.run(lexiflow.submit_transcription(job_id, "revai"))
 
-    job = transcriptor.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
     assert job["transcription_last_error"] == "provider unreachable"
     # A failed submit never got far enough to set these.
     assert job["provider"] is None
@@ -1323,10 +1323,10 @@ def test_submit_transcription_records_error_and_reraises(
 
 
 def test_submit_transcription_clears_previous_error_on_success(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
     job_id, _ = _make_transcription_job(
-        transcriptor,
+        lexiflow,
         test_base_dir,
         transcription_last_error="stale error from a previous attempt",
     )
@@ -1334,17 +1334,17 @@ def test_submit_transcription_clears_previous_error_on_success(
     mock_service.submit_job.return_value = "ext-1"
 
     with patch("lexiflow.base.get_service", return_value=mock_service):
-        asyncio.run(transcriptor.submit_transcription(job_id, "revai"))
+        asyncio.run(lexiflow.submit_transcription(job_id, "revai"))
 
-    job = transcriptor.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
     assert job["transcription_last_error"] is None
 
 
 def test_poll_transcription_status_sets_last_polled_at_on_success(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
     job_id, _ = _make_transcription_job(
-        transcriptor,
+        lexiflow,
         test_base_dir,
         provider="revai",
         external_job_id="ext-123",
@@ -1354,18 +1354,18 @@ def test_poll_transcription_status_sets_last_polled_at_on_success(
     mock_service.get_job_status.return_value = {"status": "transcribed"}
 
     with patch("lexiflow.base.get_service", return_value=mock_service):
-        asyncio.run(transcriptor.poll_transcription_status(job_id))
+        asyncio.run(lexiflow.poll_transcription_status(job_id))
 
-    job = transcriptor.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
     assert job["transcription_last_polled_at"] is not None
     assert job["transcription_last_error"] is None
 
 
 def test_poll_transcription_status_records_error_when_poll_returns_none(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
     job_id, _ = _make_transcription_job(
-        transcriptor,
+        lexiflow,
         test_base_dir,
         provider="revai",
         external_job_id="ext-123",
@@ -1374,18 +1374,18 @@ def test_poll_transcription_status_records_error_when_poll_returns_none(
     mock_service.get_job_status.return_value = None
 
     with patch("lexiflow.base.get_service", return_value=mock_service):
-        asyncio.run(transcriptor.poll_transcription_status(job_id))
+        asyncio.run(lexiflow.poll_transcription_status(job_id))
 
-    job = transcriptor.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
     assert job["transcription_last_polled_at"] is not None
     assert job["transcription_last_error"]
 
 
 def test_poll_transcription_status_records_error_and_reraises_on_exception(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
     job_id, _ = _make_transcription_job(
-        transcriptor,
+        lexiflow,
         test_base_dir,
         provider="revai",
         external_job_id="ext-123",
@@ -1395,31 +1395,31 @@ def test_poll_transcription_status_records_error_and_reraises_on_exception(
 
     with patch("lexiflow.base.get_service", return_value=mock_service):
         with pytest.raises(RuntimeError, match="network error"):
-            asyncio.run(transcriptor.poll_transcription_status(job_id))
+            asyncio.run(lexiflow.poll_transcription_status(job_id))
 
-    job = transcriptor.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
     assert job["transcription_last_polled_at"] is not None
     assert job["transcription_last_error"] == "network error"
 
 
 def test_poll_transcription_status_no_provider_does_not_touch_polling_fields(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
-    job_id, _ = _make_transcription_job(transcriptor, test_base_dir)
+    job_id, _ = _make_transcription_job(lexiflow, test_base_dir)
 
     with patch("lexiflow.base.get_service") as mock_get_service:
-        asyncio.run(transcriptor.poll_transcription_status(job_id))
+        asyncio.run(lexiflow.poll_transcription_status(job_id))
 
     mock_get_service.assert_not_called()
-    job = transcriptor.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
     assert job["transcription_last_polled_at"] is None
 
 
 def test_fetch_transcript_records_error_and_reraises(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
     job_id, _ = _make_transcription_job(
-        transcriptor,
+        lexiflow,
         test_base_dir,
         provider="revai",
         external_job_id="ext-123",
@@ -1429,18 +1429,18 @@ def test_fetch_transcript_records_error_and_reraises(
 
     with patch("lexiflow.base.get_service", return_value=mock_service):
         with pytest.raises(RuntimeError, match="fetch failed"):
-            asyncio.run(transcriptor.fetch_transcript(job_id))
+            asyncio.run(lexiflow.fetch_transcript(job_id))
 
-    job = transcriptor.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
     assert job["transcription_last_error"] == "fetch failed"
     assert job["transcription_status"] != "transcribed"
 
 
 def test_fetch_transcript_clears_previous_error_on_success(
-    transcriptor, test_base_dir
+    lexiflow, test_base_dir
 ):
     job_id, _ = _make_transcription_job(
-        transcriptor,
+        lexiflow,
         test_base_dir,
         provider="revai",
         external_job_id="ext-123",
@@ -1450,7 +1450,7 @@ def test_fetch_transcript_clears_previous_error_on_success(
     mock_service.get_transcript.return_value = "transcript text"
 
     with patch("lexiflow.base.get_service", return_value=mock_service):
-        asyncio.run(transcriptor.fetch_transcript(job_id))
+        asyncio.run(lexiflow.fetch_transcript(job_id))
 
-    job = transcriptor.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
     assert job["transcription_last_error"] is None

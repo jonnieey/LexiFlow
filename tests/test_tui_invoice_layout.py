@@ -10,7 +10,7 @@ import pytest
 from textual.widgets import Label
 
 import lexiflow.base as base_module
-from lexiflow.tui import Invoice, TranscriptorTUI
+from lexiflow.tui import Invoice, LexiFlowTUI
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def isolated_app(tmp_path, monkeypatch):
     monkeypatch.setitem(
         base_module.DEFAULT_CONFIG, "base_dir", str(tmp_path / "data")
     )
-    return TranscriptorTUI()
+    return LexiFlowTUI()
 
 
 async def _open_invoicing(app, pilot) -> Invoice:
@@ -89,7 +89,7 @@ CUTOFFS = [["Cutoff", "Deposit"]] + [
 
 
 def test_cutoffs_pane_fits_its_dates(isolated_app):
-    isolated_app.transcriptor.load_cutoffs = lambda *a, **k: CUTOFFS
+    isolated_app.lexiflow.load_cutoffs = lambda *a, **k: CUTOFFS
 
     async def _run():
         async with isolated_app.run_test(size=(80, 24)) as pilot:

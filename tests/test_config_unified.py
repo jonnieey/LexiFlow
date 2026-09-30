@@ -56,10 +56,10 @@ def test_default_config_path_is_lexiflow_yaml(monkeypatch, tmp_path):
 
 
 def test_transcriptor_uses_unified_config_path(monkeypatch, tmp_path):
-    from lexiflow.base import Transcriptor
+    from lexiflow.base import LexiFlow
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
-    t = Transcriptor.__new__(Transcriptor)
+    t = LexiFlow.__new__(LexiFlow)
 
     config_dir, config_file = t._get_config_paths(None)
 
@@ -94,7 +94,7 @@ def test_manager_set_preserves_external_changes(tmp_path):
     mgr = cfg.ConfigManager(config_file=path)
     mgr.set("AI_MODEL", "gpt-x")
 
-    # Another writer (e.g. Transcriptor.save_config) updates the file.
+    # Another writer (e.g. LexiFlow.save_config) updates the file.
     data = yaml.safe_load(path.read_text())
     data["date_format"] = "%d/%m/%Y"
     path.write_text(yaml.dump(data))
@@ -172,7 +172,7 @@ def test_cli_config_set_secret_prints_guidance(tmp_path, monkeypatch):
     out = []
     fake = type("F", (), {"poutput": lambda self, m: out.append(m)})()
 
-    cli.TranscriptorCMD.config_set(
+    cli.LexiFlowCMD.config_set(
         fake, type("A", (), {"key": "OPENAI_API_KEY", "value": "sk-1"})()
     )
 
@@ -193,7 +193,7 @@ def test_cli_config_show_lists_secret_env_vars_masked(tmp_path, monkeypatch):
     out = []
     fake = type("F", (), {"poutput": lambda self, m: out.append(m)})()
 
-    cli.TranscriptorCMD.config_show(fake, None)
+    cli.LexiFlowCMD.config_show(fake, None)
 
     text = "\n".join(out)
     assert "ai_model: gpt-x" in text
@@ -292,19 +292,19 @@ def test_migrate_leaves_legacy_files_in_place(tmp_path):
 def test_cli_config_set_refreshes_in_memory_config(tmp_path, monkeypatch):
     """A later save_config must not clobber a value set via 'config set'."""
     from lexiflow import cli
-    from lexiflow.base import Transcriptor
+    from lexiflow.base import LexiFlow
 
     path = tmp_path / "config.yaml"
     Config(**cfg.DEFAULT_CONFIG).write(path)
     mgr = cfg.ConfigManager(config_file=path)
     monkeypatch.setattr(cli, "config_manager", mgr)
 
-    app = Transcriptor.__new__(Transcriptor)
+    app = LexiFlow.__new__(LexiFlow)
     app.CONFIG_FILE = path
     app.config = Config.from_yaml(path)
     fake = type("F", (), {"poutput": lambda self, m: None, "app": app})()
 
-    cli.TranscriptorCMD.config_set(
+    cli.LexiFlowCMD.config_set(
         fake, type("A", (), {"key": "AI_MODEL", "value": "gpt-x"})()
     )
     app.save_config()
@@ -371,7 +371,7 @@ def test_cli_config_show_uses_configured_ai_key_env(tmp_path, monkeypatch):
     out = []
     fake = type("F", (), {"poutput": lambda self, m: out.append(m)})()
 
-    cli.TranscriptorCMD.config_show(fake, None)
+    cli.LexiFlowCMD.config_show(fake, None)
 
     text = "\n".join(out)
     assert "DEEPSEEK_API_KEY (ai_api_key_env): ds-a" in text
@@ -401,7 +401,7 @@ def test_config_migrate_command_removed():
     from lexiflow import cli
 
     assert not hasattr(cli, "config_migrate_parser")
-    assert not hasattr(cli.TranscriptorCMD, "config_migrate")
+    assert not hasattr(cli.LexiFlowCMD, "config_migrate")
     assert not hasattr(cfg.ConfigManager, "migrate_from_env")
 
 

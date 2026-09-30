@@ -18,7 +18,7 @@ from lexiflow.utils.currency import (
 PAID_STYLE = "#6272a4"
 
 
-class TranscriptorView:
+class LexiFlowView:
     MONEY_COLUMNS = {
         "amount",
         "amount_paid",

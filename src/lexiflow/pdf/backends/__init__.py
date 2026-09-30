@@ -1,5 +1,5 @@
 """
-PDF backends for transcriptor.
+PDF backends for lexiflow.
 """
 
 from .playwright_backend import PlaywrightBackend

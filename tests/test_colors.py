@@ -7,7 +7,7 @@ try:
     from lexiflow.colors import CmdLineApp
 except ImportError:
     pytest.skip(
-        "cmd2 not installed or transcriptor.colors not found",
+        "cmd2 not installed or lexiflow.colors not found",
         allow_module_level=True,
     )
 
