@@ -159,3 +159,11 @@ def test_rerun_keeps_original_snapshot(legacy):
     migrate_data_dir(old, new, config)
 
     assert snapshot.read_bytes() == first
+
+
+def test_installed_as_console_script():
+    import tomllib
+
+    pyproject = Path(__file__).parents[1] / "pyproject.toml"
+    scripts = tomllib.loads(pyproject.read_text())["project"]["scripts"]
+    assert scripts["lexiflow-migrate-data"] == "lexiflow.migrate_data_dir:main"

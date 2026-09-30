@@ -133,9 +133,11 @@ On first run, the old `~/.config/transcriptor/config.yaml` and LegatoFlow `~/.co
 Older installs kept data in `~/.local/share/transcriptor/` (`transcriptor.db`). Move it once with:
 
 ```bash
-uv run python -m lexiflow.migrate_data_dir --dry-run   # preview
-uv run python -m lexiflow.migrate_data_dir
+lexiflow-migrate-data --dry-run   # preview
+lexiflow-migrate-data
 ```
+
+(`lexiflow-migrate-data` is installed with the tool; from a checkout, `uv run lexiflow-migrate-data` also works.)
 
 This moves the directory to `~/.local/share/lexiflow/`, renames `transcriptor.db` → `lexiflow.db` and `transcriptor-*.tar.gz` backups → `lexiflow-*.tar.gz`, rewrites job paths in the database, and updates `base_dir` in `config.yaml`. The database is first snapshotted to `backups/before-migration.tar.gz`. Safe to re-run. Until migrated, an existing `transcriptor.db` in `base_dir` is still used.
 

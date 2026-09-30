@@ -41,6 +41,7 @@ dependencies = [
     all = [ "weasyprint>=60.0", "playwright>=1.40", "xhtml2pdf>=0.2" ]
 [project.scripts]
 lexiflow = "lexiflow.main:main"
+lexiflow-migrate-data = "lexiflow.migrate_data_dir:main"
 
 [dependency-groups]
 dev = [
