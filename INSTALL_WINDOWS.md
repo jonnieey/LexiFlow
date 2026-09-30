@@ -4,8 +4,8 @@ For Windows users who are not comfortable with command-line tools or installing 
 
 ## Installing the Standalone Executable (Releases)
 
-1.  **Download**: Go to the Releases page (e.g., on GitHub) and download `transcriptor.exe`.
-2.  **Run**: Double-click `transcriptor.exe` to launch the application.
+1.  **Download**: Go to the Releases page (e.g., on GitHub) and download `lexiflow.exe`.
+2.  **Run**: Double-click `lexiflow.exe` to launch the application.
 3.  **Requirements**:
     *   **PDF Backend**: For PDF invoice generation, you need a PDF rendering backend.
 
@@ -49,7 +49,7 @@ If you are comfortable with the command line:
     ```powershell
     irm https://astral.sh/uv/install.ps1 | iex
     ```
-2.  **Install Transcriptor with PDF backend**:
+2.  **Install LexiFlow with PDF backend**:
     ```powershell
     # Install with Playwright (recommended for Windows)
     uv tool install ".\[playwright]" --force
@@ -63,7 +63,7 @@ If you are comfortable with the command line:
     ```
 3.  **Run**:
     ```powershell
-    trans5
+    lexiflow
     ```
 
 ## API Keys

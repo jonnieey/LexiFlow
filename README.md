@@ -97,7 +97,7 @@ Enter the dedicated shell environment:
 ```bash
 lexiflow
 ```
-Prompt: `(trans5) ` (unchanged from the ported Transcriptor shell — cosmetic, not yet renamed)
+Prompt: `(lexiflow [<pdf-backend>]) `
 
 #### 2. One-off Commands
 Run commands directly from your system shell. This is ideal for scripts or quick checks. Aliases defined in `.cmd2rc` are loaded silently.
@@ -124,13 +124,24 @@ Use `help <command>` for detailed syntax (e.g., `help add`).
 All settings live in **one** YAML file:
 
 *   **Config File:** `~/.config/lexiflow/config.yaml` (Linux; platform config dir elsewhere)
-*   **Data / Profile:** `~/.local/share/transcriptor/` (unchanged — existing jobs, DB and backups keep working)
+*   **Data / Profile:** `~/.local/share/lexiflow/`
 
 On first run, the old `~/.config/transcriptor/config.yaml` and LegatoFlow `~/.config/legatoflow/config` are merged into it automatically. The old files are left in place and can be deleted once you've checked the new one.
 
+### Migrating from `~/.local/share/transcriptor`
+
+Older installs kept data in `~/.local/share/transcriptor/` (`transcriptor.db`). Move it once with:
+
+```bash
+uv run python -m lexiflow.migrate_data_dir --dry-run   # preview
+uv run python -m lexiflow.migrate_data_dir
+```
+
+This moves the directory to `~/.local/share/lexiflow/`, renames `transcriptor.db` → `lexiflow.db` and `transcriptor-*.tar.gz` backups → `lexiflow-*.tar.gz`, rewrites job paths in the database, and updates `base_dir` in `config.yaml`. The database is first snapshotted to `backups/before-migration.tar.gz`. Safe to re-run. Until migrated, an existing `transcriptor.db` in `base_dir` is still used.
+
 **Example `config.yaml`:**
 ```yaml
-base_dir: /home/user/.local/share/transcriptor
+base_dir: /home/user/.local/share/lexiflow
 date_format: "%Y-%m-%d"
 invoice_theme: default
 pdf_backend: auto          # auto | playwright | weasyprint | xhtml2pdf
@@ -180,7 +191,7 @@ playwright install
 
 ## Database & Structure
 
-Data is stored in an **SQLite** database (`transcriptor.db`) located in your `base_dir` — filename kept as-is to reuse the existing database file.
+Data is stored in an **SQLite** database (`lexiflow.db`) located in your `base_dir`.
 
 **Directory Structure:**
 ```text
@@ -194,7 +205,7 @@ base_dir/
 │       └── templates/
 ├── cutoffs/
 ├── backups/
-└── transcriptor.db
+└── lexiflow.db
 ```
 
 ## Development

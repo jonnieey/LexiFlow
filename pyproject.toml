@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lexiflow"
-description = "Unified transcription job management: CRUD/invoicing (Transcriptor) + external transcription services (LegatoFlow)"
+description = "Transcription job management: job CRUD, invoicing and external transcription services"
 authors = [{ name = "Jonnieey", email = "johnjahi55@gmail.com" }]
 requires-python = ">=3.10,<3.13" #aifc module dropped in 3.13; notebooklm-py needs >=3.10
 readme = "README.md"
