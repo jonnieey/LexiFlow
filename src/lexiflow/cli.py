@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import shlex
 import sys
 import threading
 from argparse import Namespace
@@ -2294,7 +2295,7 @@ def main(argv=None):
                 finally:
                     c.stdout = _stdout
 
-        command = " ".join(argv)
+        command = " ".join(shlex.quote(arg) for arg in argv)
         c.onecmd_plus_hooks(command)
         return
 

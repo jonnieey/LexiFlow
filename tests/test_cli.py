@@ -516,6 +516,29 @@ def test_main_argv(mock_lexiflow):
         )
 
 
+def test_main_argv_preserves_spaced_paths_end_to_end(
+    cli_app, mock_lexiflow, tmp_path
+):
+    """`lexiflow fill -t "My Template.docx"` must reach the handler intact."""
+    from lexiflow.cli import main
+
+    template = tmp_path / "My Template.docx"
+    template.write_bytes(b"fake docx")
+    metadata_file = tmp_path / "meta data.json"
+    metadata_file.write_text('{"WITNESS_NAME": "Jane Doe"}')
+    cli_app.poutput = MagicMock()
+
+    with patch("lexiflow.cli.LexiFlowCMD", return_value=cli_app), patch(
+        "lexiflow.cli.fill_template"
+    ) as mock_fill:
+        mock_fill.return_value = tmp_path / "out.docx"
+        main(["fill", "-t", str(template), "-m", str(metadata_file)])
+
+    mock_fill.assert_called_once_with(
+        template, {"WITNESS_NAME": "Jane Doe"}, None
+    )
+
+
 def test_main_keyboard_interrupt(mock_lexiflow):
     with patch("lexiflow.cli.LexiFlowCMD") as MockCMD:
         MockCMD.return_value.cmdloop.side_effect = KeyboardInterrupt
