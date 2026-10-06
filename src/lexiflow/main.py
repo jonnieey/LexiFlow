@@ -6,7 +6,34 @@ from lexiflow.tui import main as tui_main
 from lexiflow.utils import get_version
 
 
-def main():
+EXPLICIT_COMMANDS = ("tui", "cli")
+
+
+def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    else:
+        argv = list(argv)
+
+    # `--help` / `-h` at the top level (and `lexiflow cli --help`) show the
+    # full list of CLI commands rather than the tui/cli-only argparse help.
+    if argv and argv[0] in ("-h", "--help"):
+        cli_main(argv=["help"])
+        return
+    if len(argv) >= 2 and argv[0] == "cli" and argv[1] in ("-h", "--help"):
+        cli_main(argv=["help"])
+        return
+
+    # Fallthrough: any first token that isn't an explicit command or an
+    # option is treated as a CLI command (e.g. `lexiflow fill ...`).
+    if (
+        argv
+        and argv[0] not in EXPLICIT_COMMANDS
+        and not argv[0].startswith("-")
+    ):
+        cli_main(argv=argv)
+        return
+
     parser = argparse.ArgumentParser(
         description="LexiFlow CLI application. Transcribe audio files and manage transcriptions."
     )
@@ -35,7 +62,7 @@ def main():
     )
     cli_parser.set_defaults(func=cli_main)
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if hasattr(args, "func"):
         if args.command == "cli":
