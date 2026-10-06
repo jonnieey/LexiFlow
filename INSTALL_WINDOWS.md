@@ -65,6 +65,8 @@ If you are comfortable with the command line:
     ```powershell
     lexiflow
     ```
+    Individual commands can also be run directly, e.g.
+    `lexiflow fill -t template.docx -m metadata.json`.
 
 ## API Keys
 

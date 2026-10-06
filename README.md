@@ -100,11 +100,14 @@ lexiflow
 Prompt: `(lexiflow [<pdf-backend>]) `
 
 #### 2. One-off Commands
-Run commands directly from your system shell. This is ideal for scripts or quick checks. Aliases defined in `.cmd2rc` are loaded silently.
+Run commands directly from your system shell — no `cli` prefix needed. This is ideal for scripts or quick checks. Aliases defined in `.cmd2rc` are loaded silently.
 ```bash
-lexiflow cli show version
-lexiflow cli invoice -c 1 --print
+lexiflow show version
+lexiflow invoice -c 1 --print
+lexiflow fill -t template.docx -m metadata.json
 ```
+
+The older `lexiflow cli <command>` form still works if you prefer it.
 
 #### Common Commands
 
