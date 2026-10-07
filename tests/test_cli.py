@@ -1556,6 +1556,96 @@ def test_do_process_starts_background_thread_and_returns(cli_app, tmp_path):
     )
 
 
+def test_one_shot_process_spawns_detached_worker(cli_app, tmp_path):
+    notice, pbs, audio, template = _process_paths(tmp_path)
+    cli_app.one_shot = True
+    cli_app.poutput = MagicMock()
+
+    with patch("lexiflow.cli.spawn_background_worker") as mock_spawn:
+        mock_spawn.return_value = MagicMock(pid=4321)
+        with patch.object(cli_app, "_process_worker") as mock_worker:
+            cli_app.onecmd(
+                f"process -n {notice} -p {pbs} -a {audio} -t {template} -P revai"
+            )
+
+    mock_worker.assert_not_called()
+    argv, log_path = mock_spawn.call_args.args
+    assert argv[1:3] == ["-m", "lexiflow.worker"]
+    payload = json.loads(Path(argv[3]).read_text())
+    assert payload["kind"] == "process"
+    assert payload["args"]["audio"] == str(audio)
+    assert payload["args"]["notice"] == str(notice)
+    assert payload["args"]["pbs"] == str(pbs)
+    assert payload["args"]["template"] == str(template)
+    assert payload["args"]["provider"] == "revai"
+    assert payload["args"]["job_id"] is None
+    assert log_path.parent == cli_app.app.base_dir / "logs"
+    assert any(
+        "Started background process 4321" in str(c.args[0])
+        for c in cli_app.poutput.call_args_list
+    )
+
+
+def test_one_shot_process_wait_runs_inline(cli_app, tmp_path):
+    notice, pbs, audio, template = _process_paths(tmp_path)
+    cli_app.one_shot = True
+    cli_app.poutput = MagicMock()
+
+    with patch("lexiflow.cli.spawn_background_worker") as mock_spawn, patch.object(
+        cli_app, "_process_worker"
+    ) as mock_worker:
+        cli_app.onecmd(
+            f"process -n {notice} -p {pbs} -a {audio} -t {template} "
+            "-P revai --wait"
+        )
+
+    mock_spawn.assert_not_called()
+    mock_worker.assert_called_once()
+
+
+def test_one_shot_process_spawn_failure_falls_back_inline(cli_app, tmp_path):
+    notice, pbs, audio, template = _process_paths(tmp_path)
+    cli_app.one_shot = True
+    cli_app.poutput = MagicMock()
+
+    with patch(
+        "lexiflow.cli.spawn_background_worker", side_effect=OSError("nope")
+    ), patch.object(cli_app, "_process_worker") as mock_worker:
+        cli_app.onecmd(
+            f"process -n {notice} -p {pbs} -a {audio} -t {template} -P revai"
+        )
+
+    mock_worker.assert_called_once()
+    cli_app.poutput.assert_any_call(
+        "Background spawn failed; running in foreground."
+    )
+
+
+def test_one_shot_transcribe_submit_spawns_detached_worker(cli_app):
+    cli_app.one_shot = True
+    cli_app.poutput = MagicMock()
+
+    with patch("lexiflow.cli.spawn_background_worker") as mock_spawn:
+        mock_spawn.return_value = MagicMock(pid=99)
+        with patch.object(
+            cli_app, "_submit_transcription_worker"
+        ) as mock_worker:
+            cli_app.onecmd(
+                "transcribe submit -j 5 -P revai --vocabulary a,b"
+            )
+
+    mock_worker.assert_not_called()
+    argv = mock_spawn.call_args.args[0]
+    payload = json.loads(Path(argv[3]).read_text())
+    assert payload["kind"] == "submit"
+    assert payload["args"] == {
+        "job_id": 5,
+        "provider": "revai",
+        "vocabulary": ["a", "b"],
+    }
+
+
+
 def test_process_worker_submits_without_wait(cli_app, tmp_path):
     notice, pbs, audio, template = _process_paths(tmp_path)
     cli_app.poutput = MagicMock()

@@ -5,6 +5,7 @@ import os
 import shlex
 import sys
 import threading
+import uuid
 from argparse import Namespace
 from datetime import datetime
 from pathlib import Path
@@ -38,6 +39,7 @@ from lexiflow.utils import (
     yes_no_validator,
 )
 from lexiflow.utils.docx_utils import generate_cutoff_list_from_docx
+from lexiflow.utils.background import spawn_background_worker
 from lexiflow.view import LexiFlowView
 
 style = Style.from_dict(
@@ -562,8 +564,9 @@ process_parser.add_argument(
 class LexiFlowCMD(cmd2.Cmd):
     prompt = "(lexiflow) "
 
-    def __init__(self, app: None = None, history=True, alias=True):
+    def __init__(self, app: None = None, history=True, alias=True, one_shot=False):
         self.app = app or LexiFlow()
+        self.one_shot = one_shot
 
         history_file = (
             self.app.base_dir.joinpath(".history") if history else None
@@ -1634,9 +1637,26 @@ class LexiFlowCMD(cmd2.Cmd):
                 for term in args.vocabulary.split(",")
                 if term.strip()
             ]
+
+        worker_args = (args.job_id, provider, vocabulary)
+
+        if self.one_shot:
+            payload = {
+                "kind": "submit",
+                "args": {
+                    "job_id": args.job_id,
+                    "provider": provider,
+                    "vocabulary": vocabulary,
+                },
+            }
+            if self._spawn_background(payload, "submit"):
+                return
+            self._submit_transcription_worker(*worker_args)
+            return
+
         thread = threading.Thread(
             target=self._submit_transcription_worker,
-            args=(args.job_id, provider, vocabulary),
+            args=worker_args,
             daemon=True,
         )
         thread.start()
@@ -2014,24 +2034,88 @@ class LexiFlowCMD(cmd2.Cmd):
             return
 
         output_dir = (pbs or notice).parent
+        worker_args = (
+            audio,
+            notice,
+            pbs,
+            template,
+            output_dir,
+            args.provider,
+            args.wait,
+            job_id,
+        )
+
+        if self.one_shot and not args.wait:
+            if self._spawn_background(
+                self._process_payload(worker_args), "process"
+            ):
+                return
+            self._process_worker(*worker_args)
+            return
+
+        if self.one_shot:
+            self._process_worker(*worker_args)
+            return
+
         thread = threading.Thread(
             target=self._process_worker,
-            args=(
-                audio,
-                notice,
-                pbs,
-                template,
-                output_dir,
-                args.provider,
-                args.wait,
-                job_id,
-            ),
+            args=worker_args,
             daemon=True,
         )
         thread.start()
         self.poutput(f"Processing {audio.name} in the background...")
 
     process_parser.set_defaults(func=process)
+
+    def _process_payload(self, worker_args: tuple) -> dict:
+        (audio, notice, pbs, template, output_dir, provider, wait, job_id) = (
+            worker_args
+        )
+        return {
+            "kind": "process",
+            "args": {
+                "audio": str(audio),
+                "notice": str(notice) if notice is not None else None,
+                "pbs": str(pbs) if pbs is not None else None,
+                "template": str(template),
+                "output_dir": str(output_dir),
+                "provider": provider,
+                "wait": wait,
+                "job_id": job_id,
+            },
+        }
+
+    def _spawn_background(self, payload: dict, label: str) -> bool:
+        """Launch a detached worker for ``payload``; return False on failure."""
+        logs_dir = self.app.base_dir / "logs"
+        logs_dir.mkdir(parents=True, exist_ok=True)
+        token = (
+            f"{datetime.now():%Y%m%d-%H%M%S}-{os.getpid()}-"
+            f"{uuid.uuid4().hex[:6]}"
+        )
+        log_path = logs_dir / f"{label}-{token}.log"
+        payload_path = logs_dir / f".payload-{token}.json"
+        payload_path.write_text(json.dumps(payload))
+
+        argv = [
+            sys.executable,
+            "-m",
+            "lexiflow.worker",
+            str(payload_path),
+        ]
+        try:
+            proc = spawn_background_worker(argv, log_path)
+        except Exception:
+            self.poutput("Background spawn failed; running in foreground.")
+            try:
+                payload_path.unlink()
+            except OSError:
+                pass
+            return False
+        self.poutput(
+            f"Started background process {proc.pid} -- logs: {log_path}"
+        )
+        return True
 
     def _process_worker(
         self,
@@ -2282,7 +2366,7 @@ class LexiFlowCMD(cmd2.Cmd):
 
 
 def main(argv=None):
-    c = LexiFlowCMD()
+    c = LexiFlowCMD(one_shot=bool(argv))
 
     if argv:
         alias_script = c.app.CONFIG_DIR.joinpath(".cmd2rc")
