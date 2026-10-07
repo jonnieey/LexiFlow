@@ -1017,6 +1017,12 @@ class LexiFlow:
         if not upload_path.exists():
             raise FileNotFoundError(f"Job file not found: {upload_path}")
 
+        logger.debug(
+            "submit_transcription: job_id=%s provider=%s file=%s",
+            job_id,
+            provider,
+            upload_path,
+        )
         service = get_service(provider)
         try:
             try:
@@ -1033,6 +1039,12 @@ class LexiFlow:
         finally:
             await service.close()
 
+        logger.debug(
+            "submit_transcription: job_id=%s provider=%s external_id=%s",
+            job_id,
+            provider,
+            external_job_id,
+        )
         await asyncio.to_thread(
             self.api.update_jobs,
             conditions={"id": [("=", job_id)]},

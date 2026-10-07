@@ -1645,6 +1645,70 @@ def test_one_shot_transcribe_submit_spawns_detached_worker(cli_app):
     }
 
 
+def test_spawn_background_sets_info_level_by_default(cli_app, tmp_path):
+    notice, pbs, audio, template = _process_paths(tmp_path)
+    cli_app.one_shot = True
+    cli_app.poutput = MagicMock()
+
+    with patch("lexiflow.cli.spawn_background_worker") as mock_spawn:
+        mock_spawn.return_value = MagicMock(pid=1)
+        cli_app.onecmd(
+            f"process -n {notice} -p {pbs} -a {audio} -t {template} -P revai"
+        )
+
+    assert mock_spawn.call_args.kwargs["env_extra"] == {
+        "LEXIFLOW_LOG_LEVEL": "INFO"
+    }
+
+
+def test_spawn_background_uses_debug_level_when_verbose(cli_app, tmp_path):
+    import logging
+
+    notice, pbs, audio, template = _process_paths(tmp_path)
+    cli_app.one_shot = True
+    cli_app.poutput = MagicMock()
+
+    lex_logger = logging.getLogger("lexiflow")
+    old = lex_logger.level
+    lex_logger.setLevel(logging.DEBUG)
+    try:
+        with patch("lexiflow.cli.spawn_background_worker") as mock_spawn:
+            mock_spawn.return_value = MagicMock(pid=1)
+            cli_app.onecmd(
+                f"process -n {notice} -p {pbs} -a {audio} "
+                f"-t {template} -P revai"
+            )
+    finally:
+        lex_logger.setLevel(old)
+
+    assert mock_spawn.call_args.kwargs["env_extra"] == {
+        "LEXIFLOW_LOG_LEVEL": "DEBUG"
+    }
+
+
+def test_process_worker_logs_extraction_exception(
+    cli_app, tmp_path, caplog
+):
+    import logging
+
+    notice, pbs, audio, template = _process_paths(tmp_path)
+    cli_app.poutput = MagicMock()
+
+    with patch("lexiflow.cli.MetadataExtractor") as mock_extractor_cls:
+        mock_extractor_cls.return_value.extract_all.side_effect = RuntimeError(
+            "boom"
+        )
+        with caplog.at_level(logging.ERROR, logger="lexiflow.cli"):
+            cli_app._process_worker(
+                audio, notice, pbs, template, pbs.parent, "revai", False, None
+            )
+
+    assert any(
+        record.exc_info is not None and "extraction" in record.getMessage()
+        for record in caplog.records
+    )
+
+
 
 def test_process_worker_submits_without_wait(cli_app, tmp_path):
     notice, pbs, audio, template = _process_paths(tmp_path)

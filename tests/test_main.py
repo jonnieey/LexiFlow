@@ -130,3 +130,33 @@ def test_main_version_exits(capsys):
         main(argv=["--version"])
     assert excinfo.value.code == 0
     assert get_version() in capsys.readouterr().out
+
+
+def test_main_verbose_strips_flag_and_enables_debug():
+    import logging
+
+    root = logging.getLogger("lexiflow")
+    old = root.level
+    try:
+        with patch("lexiflow.main.cli_main") as mock_cli_main:
+            main(argv=["-v", "show", "version"])
+        mock_cli_main.assert_called_once_with(argv=["show", "version"])
+        assert root.level == logging.DEBUG
+    finally:
+        root.setLevel(old)
+
+
+def test_main_verbose_long_flag():
+    import logging
+
+    root = logging.getLogger("lexiflow")
+    old = root.level
+    try:
+        with patch("lexiflow.main.cli_main") as mock_cli_main:
+            main(argv=["--verbose", "fill", "-t", "x.docx"])
+        mock_cli_main.assert_called_once_with(
+            argv=["fill", "-t", "x.docx"]
+        )
+        assert root.level == logging.DEBUG
+    finally:
+        root.setLevel(old)

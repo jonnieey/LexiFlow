@@ -1,4 +1,5 @@
 import argparse
+import logging
 import sys
 
 from lexiflow.cli import main as cli_main
@@ -14,6 +15,12 @@ def main(argv=None):
         argv = sys.argv[1:]
     else:
         argv = list(argv)
+
+    # `-v`/`--verbose` before the command turns on DEBUG logging for the
+    # whole lexiflow package (and is inherited by any background worker).
+    if argv and argv[0] in ("-v", "--verbose"):
+        logging.getLogger("lexiflow").setLevel(logging.DEBUG)
+        argv = argv[1:]
 
     # `--help` / `-h` at the top level (and `lexiflow cli --help`) show the
     # full list of CLI commands rather than the tui/cli-only argparse help.

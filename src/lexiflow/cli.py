@@ -1,6 +1,7 @@
 # type: ignore
 import asyncio
 import json
+import logging
 import os
 import shlex
 import sys
@@ -41,6 +42,8 @@ from lexiflow.utils import (
 from lexiflow.utils.docx_utils import generate_cutoff_list_from_docx
 from lexiflow.utils.background import spawn_background_worker
 from lexiflow.view import LexiFlowView
+
+logger = logging.getLogger(__name__)
 
 style = Style.from_dict(
     {
@@ -1667,6 +1670,12 @@ class LexiFlowCMD(cmd2.Cmd):
     transcribe_submit_parser.set_defaults(func=transcribe_submit)
 
     def _submit_transcription_worker(self, job_id, provider, vocabulary):
+        logger.debug(
+            "submit worker: job_id=%s provider=%s vocabulary=%s",
+            job_id,
+            provider,
+            vocabulary,
+        )
         try:
             external_id = asyncio.run(
                 self.app.submit_transcription(
@@ -1675,12 +1684,15 @@ class LexiFlowCMD(cmd2.Cmd):
                     additional_vocabulary=vocabulary,
                 )
             )
+            logger.debug("submit worker: external id %s", external_id)
             self.poutput(
                 f"Submitted job {job_id} to {provider}: {external_id}"
             )
         except (ValueError, FileNotFoundError) as e:
+            logger.warning("submit worker: %s", e)
             self.poutput(f"Error: {e}")
         except Exception as e:
+            logger.exception("submit worker: submission failed")
             self.poutput(f"Error submitting transcription: {e}")
 
     def transcribe_status(self, args: Namespace):
@@ -2044,6 +2056,18 @@ class LexiFlowCMD(cmd2.Cmd):
             args.wait,
             job_id,
         )
+        logger.debug(
+            "process: audio=%s notice=%s pbs=%s template=%s output_dir=%s "
+            "provider=%s wait=%s job_id=%s",
+            audio,
+            notice,
+            pbs,
+            template,
+            output_dir,
+            args.provider,
+            args.wait,
+            job_id,
+        )
 
         if self.one_shot and not args.wait:
             if self._spawn_background(
@@ -2103,15 +2127,22 @@ class LexiFlowCMD(cmd2.Cmd):
             "lexiflow.worker",
             str(payload_path),
         ]
+        level = "DEBUG" if logger.isEnabledFor(logging.DEBUG) else "INFO"
         try:
-            proc = spawn_background_worker(argv, log_path)
+            proc = spawn_background_worker(
+                argv,
+                log_path,
+                env_extra={"LEXIFLOW_LOG_LEVEL": level},
+            )
         except Exception:
+            logger.exception("failed to spawn background worker")
             self.poutput("Background spawn failed; running in foreground.")
             try:
                 payload_path.unlink()
             except OSError:
                 pass
             return False
+        logger.debug("spawned background worker pid=%s log=%s", proc.pid, log_path)
         self.poutput(
             f"Started background process {proc.pid} -- logs: {log_path}"
         )
@@ -2128,15 +2159,29 @@ class LexiFlowCMD(cmd2.Cmd):
         wait: bool,
         job_id: Optional[int],
     ) -> None:
+        logger.debug(
+            "process worker: audio=%s notice=%s pbs=%s template=%s "
+            "output_dir=%s provider=%s wait=%s job_id=%s",
+            audio,
+            notice,
+            pbs,
+            template,
+            output_dir,
+            provider,
+            wait,
+            job_id,
+        )
         try:
             extractor = MetadataExtractor()
             metadata = extractor.extract_all(notice, pbs)
         except Exception as e:
+            logger.exception("process worker: metadata extraction failed")
             self.poutput(f"Error extracting metadata: {e}")
             return
 
         metadata_path = output_dir / "metadata.json"
         metadata_path.write_text(json.dumps(metadata, indent=4))
+        logger.debug("process worker: metadata written to %s", metadata_path)
         self.poutput(f"Metadata saved to {metadata_path}")
 
         try:
@@ -2147,6 +2192,7 @@ class LexiFlowCMD(cmd2.Cmd):
             )
             self.poutput(f"Filled template saved to {filled_path}")
         except Exception as e:
+            logger.exception("process worker: template fill failed")
             self.poutput(f"Error filling template: {e}")
             return
 
@@ -2166,6 +2212,7 @@ class LexiFlowCMD(cmd2.Cmd):
                 )
             )
         except Exception as e:
+            logger.exception("process worker: transcription failed")
             self.poutput(f"Error during transcription: {e}")
 
     async def _process_transcribe(
@@ -2178,6 +2225,13 @@ class LexiFlowCMD(cmd2.Cmd):
         job_id: Optional[int] = None,
         metadata: Optional[dict] = None,
     ) -> None:
+        logger.debug(
+            "process transcribe: audio=%s provider=%s job_id=%s wait=%s",
+            audio_path,
+            provider,
+            job_id,
+            wait,
+        )
         if job_id is not None:
             external_id = await self.app.submit_transcription(
                 job_id,
@@ -2185,6 +2239,7 @@ class LexiFlowCMD(cmd2.Cmd):
                 additional_vocabulary=vocabulary,
                 file_path=audio_path,
             )
+            logger.debug("process transcribe: external id %s", external_id)
             self.poutput(f"Submitted {audio_path} to {provider}: {external_id}")
             if wait:
                 await self._wait_for_job_transcription(job_id, metadata)
@@ -2195,6 +2250,7 @@ class LexiFlowCMD(cmd2.Cmd):
             external_id = await service.submit_job(
                 audio_path, additional_vocabulary=vocabulary
             )
+            logger.debug("process transcribe: external id %s", external_id)
             self.poutput(f"Submitted {audio_path} to {provider}: {external_id}")
 
             if not wait:
