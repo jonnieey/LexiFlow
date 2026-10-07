@@ -1154,6 +1154,34 @@ def test_poll_transcription_status_updates_job(lexiflow, test_base_dir):
     assert job["transcription_status"] == "transcribed"
 
 
+def test_poll_transcription_status_normalizes_enum_value(
+    lexiflow, test_base_dir
+):
+    from rev_ai.models import JobStatus
+
+    job_id, _ = _make_transcription_job(
+        lexiflow,
+        test_base_dir,
+        provider="revai",
+        external_job_id="ext-123",
+        transcription_status="in_progress",
+    )
+
+    mock_service = AsyncMock()
+    mock_service.get_job_status.return_value = {
+        "id": "ext-123",
+        "status": JobStatus.TRANSCRIBED,
+    }
+
+    with patch("lexiflow.base.get_service", return_value=mock_service):
+        status = asyncio.run(lexiflow.poll_transcription_status(job_id))
+
+    assert type(status) is str
+    assert str(status) == "transcribed"
+    job = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})[0]
+    assert job["transcription_status"] == "transcribed"
+
+
 def test_poll_transcription_status_no_provider_returns_none(
     lexiflow, test_base_dir
 ):

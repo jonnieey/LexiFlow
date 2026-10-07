@@ -32,6 +32,7 @@ from lexiflow.services import get_service
 from lexiflow.utils import (
     invoice_template_themes,
     list_candidate_files,
+    normalize_status,
     open_in_file_manager,
     parse_conditions,
     parse_conditions_as_dict,
@@ -1713,7 +1714,9 @@ class LexiFlowCMD(cmd2.Cmd):
                 "or the provider poll failed."
             )
         else:
-            self.poutput(f"Job {args.job_id} status: {status}")
+            self.poutput(
+                f"Job {args.job_id} status: {normalize_status(status)}"
+            )
 
     transcribe_status_parser.set_defaults(func=transcribe_status)
 
@@ -1752,8 +1755,11 @@ class LexiFlowCMD(cmd2.Cmd):
             )
             return
 
-        if str(status).lower() not in TRANSCRIPTION_READY_STATUSES:
-            self.poutput(f"Job {args.job_id} status: {status} (not ready)")
+        if normalize_status(status) not in TRANSCRIPTION_READY_STATUSES:
+            self.poutput(
+                f"Job {args.job_id} status: {normalize_status(status)} "
+                "(not ready)"
+            )
             return
 
         try:
@@ -2262,7 +2268,7 @@ class LexiFlowCMD(cmd2.Cmd):
                 if status_info is None:
                     self.poutput("Failed to retrieve job status.")
                     return
-                status = str(status_info.get("status", "")).lower()
+                status = normalize_status(status_info.get("status", ""))
                 if status in TRANSCRIPTION_READY_STATUSES:
                     transcript = await service.get_transcript(external_id)
                     output_path.write_text(transcript, encoding="utf-8")
@@ -2285,7 +2291,7 @@ class LexiFlowCMD(cmd2.Cmd):
             if status is None:
                 self.poutput("Failed to retrieve job status.")
                 return
-            lowered = str(status).lower()
+            lowered = normalize_status(status)
             if lowered in TRANSCRIPTION_READY_STATUSES:
                 transcript_path = await self.app.fetch_transcript(
                     job_id, metadata=metadata
@@ -2295,7 +2301,7 @@ class LexiFlowCMD(cmd2.Cmd):
             if lowered in ("failed", "error"):
                 self.poutput("Transcription failed.")
                 return
-            self.poutput(f"Job status: {status}. Waiting...")
+            self.poutput(f"Job status: {lowered}. Waiting...")
 
     @cmd2.with_argparser(process_parser)
     def do_process(self, args: Namespace):

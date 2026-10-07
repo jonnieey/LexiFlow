@@ -1021,6 +1021,43 @@ def test_do_transcribe_check_not_ready(cli_app, mock_lexiflow):
     )
 
 
+def test_do_transcribe_check_fetches_when_ready_revai_enum(
+    cli_app, mock_lexiflow, tmp_path
+):
+    from rev_ai.models import JobStatus
+
+    transcript_path = tmp_path / "TX001_transcript.txt"
+    mock_lexiflow.return_value.poll_transcription_status.return_value = (
+        JobStatus.TRANSCRIBED
+    )
+    mock_lexiflow.return_value.fetch_transcript.return_value = (
+        transcript_path
+    )
+    cli_app.poutput = MagicMock()
+
+    cli_app.onecmd("transcribe check -j 5")
+
+    mock_lexiflow.return_value.fetch_transcript.assert_called_once_with(
+        5, metadata=None
+    )
+    cli_app.poutput.assert_called_with(f"Transcript saved to {transcript_path}")
+
+
+def test_do_transcribe_status_normalizes_revai_enum(
+    cli_app, mock_lexiflow
+):
+    from rev_ai.models import JobStatus
+
+    mock_lexiflow.return_value.poll_transcription_status.return_value = (
+        JobStatus.TRANSCRIBED
+    )
+    cli_app.poutput = MagicMock()
+
+    cli_app.onecmd("transcribe status -j 5")
+
+    cli_app.poutput.assert_called_with("Job 5 status: transcribed")
+
+
 def test_do_transcribe_check_no_provider(cli_app, mock_lexiflow):
     mock_lexiflow.return_value.poll_transcription_status.return_value = None
     cli_app.poutput = MagicMock()
@@ -1819,6 +1856,41 @@ def test_process_worker_wait_polls_until_transcribed(cli_app, tmp_path):
     assert output_txt.read_text() == "the transcript text"
 
 
+def test_process_worker_wait_matches_revai_enum(cli_app, tmp_path):
+    from rev_ai.models import JobStatus
+
+    notice, pbs, audio, template = _process_paths(tmp_path)
+    cli_app.poutput = MagicMock()
+
+    mock_service = AsyncMock()
+    mock_service.submit_job.return_value = "ext-job-1"
+    mock_service.get_job_status.side_effect = [
+        {"status": JobStatus.TRANSCRIBED},
+        RuntimeError("did not stop after ready"),
+    ]
+    mock_service.get_transcript.return_value = "the transcript text"
+
+    with patch("lexiflow.cli.MetadataExtractor") as mock_extractor_cls:
+        mock_extractor_cls.return_value.extract_all.return_value = {}
+        with patch("lexiflow.cli.get_service", return_value=mock_service):
+            with patch("lexiflow.cli.fill_template") as mock_fill:
+                mock_fill.return_value = tmp_path / "template_filled.docx"
+                with patch("lexiflow.cli.asyncio.sleep", new=AsyncMock()):
+                    cli_app._process_worker(
+                        audio,
+                        notice,
+                        pbs,
+                        template,
+                        pbs.parent,
+                        "revai",
+                        True,
+                        None,
+                    )
+
+    mock_service.get_transcript.assert_called_once_with("ext-job-1")
+    assert (pbs.parent / "audio.txt").read_text() == "the transcript text"
+
+
 def test_process_worker_wait_reports_failure(cli_app, tmp_path):
     notice, pbs, audio, template = _process_paths(tmp_path)
     cli_app.poutput = MagicMock()
@@ -1979,6 +2051,35 @@ def test_do_process_job_wait_polls_and_fetches(cli_app, tmp_path):
     )
     cli_app.poutput.assert_any_call(
         f"Transcript saved to {transcript_path}"
+    )
+
+
+def test_do_process_job_wait_matches_revai_enum(cli_app, tmp_path):
+    from rev_ai.models import JobStatus
+
+    notice, pbs, audio, template = _process_paths(tmp_path)
+    transcript_path = tmp_path / "TX001_transcript.txt"
+    cli_app.poutput = MagicMock()
+    cli_app.app.submit_transcription = AsyncMock(return_value="ext-1")
+    cli_app.app.poll_transcription_status = AsyncMock(
+        side_effect=[
+            JobStatus.TRANSCRIBED,
+            RuntimeError("did not stop after ready"),
+        ]
+    )
+    cli_app.app.fetch_transcript = AsyncMock(return_value=transcript_path)
+
+    with patch("lexiflow.cli.MetadataExtractor") as mock_extractor_cls:
+        mock_extractor_cls.return_value.extract_all.return_value = {"A": "1"}
+        with patch("lexiflow.cli.fill_template") as mock_fill:
+            mock_fill.return_value = tmp_path / "template_filled.docx"
+            with patch("lexiflow.cli.asyncio.sleep", new=AsyncMock()):
+                cli_app._process_worker(
+                    audio, notice, pbs, template, pbs.parent, "revai", True, 739
+                )
+
+    cli_app.app.fetch_transcript.assert_awaited_once_with(
+        739, metadata={"A": "1"}
     )
 
 

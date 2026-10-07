@@ -1,4 +1,39 @@
-from lexiflow.utils import format_status_badge
+from lexiflow.utils import format_status_badge, normalize_status
+
+
+def test_normalize_plain_string_is_lowercased():
+    assert normalize_status("Transcribed") == "transcribed"
+
+
+def test_normalize_revai_enum_uses_value_not_repr():
+    from rev_ai.models import JobStatus
+
+    assert normalize_status(JobStatus.TRANSCRIBED) == "transcribed"
+    assert str(JobStatus.TRANSCRIBED) == "JobStatus.TRANSCRIBED"
+
+
+def test_normalize_speechmatics_enum_uses_value():
+    from speechmatics.batch import JobStatus
+
+    assert normalize_status(JobStatus.DONE) == "done"
+
+
+def test_normalize_plain_enum_uses_value():
+    from enum import Enum
+
+    class Status(Enum):
+        DONE = "done"
+
+    assert normalize_status(Status.DONE) == "done"
+
+
+def test_badge_shows_enum_value_not_repr():
+    from rev_ai.models import JobStatus
+
+    result = format_status_badge(JobStatus.TRANSCRIBED)
+    assert "[green]" in result
+    assert "transcribed" in result
+    assert "JobStatus" not in result
 
 
 def test_done_is_success_styled():

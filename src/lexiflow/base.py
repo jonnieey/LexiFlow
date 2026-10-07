@@ -34,6 +34,7 @@ from lexiflow.utils import (
     html_to_md,
     htmlstr_to_pdf,
     next_non_existent_file,
+    normalize_status,
     parse_sql_update_query,
     render_invoice,
     render_summary_invoice,
@@ -1103,6 +1104,8 @@ class LexiFlow:
             return None
 
         status = status_info.get("status")
+        if status is not None:
+            status = normalize_status(status)
         await asyncio.to_thread(
             self.api.update_jobs,
             conditions={"id": [("=", job_id)]},
