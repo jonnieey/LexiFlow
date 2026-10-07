@@ -30,6 +30,11 @@ lexiflow --help   # list all commands
 lexiflow fill -t template.docx -m metadata.json
 ```
 
+`process` and `transcribe submit` detach into a background process; each
+writes a log under `base_dir/logs/` and prints its path. Use `-v`
+(`lexiflow -v process ...`) for verbose logs; `process --wait` stays in the
+foreground until the transcript is fetched.
+
 ## Verify the interpreter
 
 ```bash

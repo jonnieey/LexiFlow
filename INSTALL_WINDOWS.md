@@ -67,6 +67,9 @@ If you are comfortable with the command line:
     ```
     Individual commands can also be run directly, e.g.
     `lexiflow fill -t template.docx -m metadata.json`.
+    `process` and `transcribe submit` run in a detached background process
+    and log to `base_dir\logs\`; add `-v` for verbose logs and use
+    `process --wait` to stay in the foreground.
 
 ## API Keys
 

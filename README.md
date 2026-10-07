@@ -109,6 +109,13 @@ lexiflow fill -t template.docx -m metadata.json
 
 The older `lexiflow cli <command>` form still works if you prefer it.
 
+Long-running one-off commands (`process`, `transcribe submit`) run in a
+**detached background process** so they keep working after the terminal
+command returns. Each run writes a log to `base_dir/logs/`; the command
+prints the path. Add `-v` (e.g. `lexiflow -v process ...`) or set
+`LEXIFLOW_LOG_LEVEL=DEBUG` for verbose logs. `process --wait` stays in the
+foreground until the transcript is fetched.
+
 #### Common Commands
 
 | Command | Description | Example |
@@ -210,6 +217,7 @@ base_dir/
 │       └── templates/
 ├── cutoffs/
 ├── backups/
+├── logs/          # background worker logs (process / transcribe submit)
 └── lexiflow.db
 ```
 
