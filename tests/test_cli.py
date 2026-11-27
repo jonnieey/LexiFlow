@@ -44,6 +44,7 @@ def mock_lexiflow(test_base_dir):
         mock.return_value.CONFIG_DIR = test_base_dir
         mock.return_value.api = MagicMock(spec=API)
         mock.return_value.backup = MagicMock()  # Add backup mock
+        mock.return_value.find_job_id_for_file.return_value = None
         yield mock
 
 
@@ -928,10 +929,11 @@ def test_do_transcribe_status(cli_app, mock_lexiflow):
     cli_app.poutput.assert_called_with("Job 5 status: transcribed")
 
 
-def test_do_transcribe_status_none(cli_app, mock_lexiflow):
+def test_do_transcribe_status_poll_failed(cli_app, mock_lexiflow):
     mock_lexiflow.return_value.poll_transcription_status.return_value = (
         None
     )
+    mock_lexiflow.return_value.has_transcription_link.return_value = True
     cli_app.poutput = MagicMock()
 
     cli_app.onecmd("transcribe status -j 5")
@@ -939,6 +941,25 @@ def test_do_transcribe_status_none(cli_app, mock_lexiflow):
     cli_app.poutput.assert_called_with(
         "Job 5 has no transcription in progress, "
         "or the provider poll failed."
+    )
+
+
+def test_do_transcribe_status_unlinked_job(cli_app, mock_lexiflow):
+    mock_lexiflow.return_value.poll_transcription_status.return_value = (
+        None
+    )
+    mock_lexiflow.return_value.has_transcription_link.return_value = False
+    cli_app.poutput = MagicMock()
+
+    cli_app.onecmd("transcribe status -j 5")
+
+    mock_lexiflow.return_value.has_transcription_link.assert_called_once_with(
+        5
+    )
+    cli_app.poutput.assert_called_with(
+        "Job 5 has no transcription linked to a provider. "
+        "Submit it with 'transcribe submit -j 5 -P <provider>' "
+        "or rerun 'process -j 5 ...'."
     )
 
 
@@ -1058,8 +1079,9 @@ def test_do_transcribe_status_normalizes_revai_enum(
     cli_app.poutput.assert_called_with("Job 5 status: transcribed")
 
 
-def test_do_transcribe_check_no_provider(cli_app, mock_lexiflow):
+def test_do_transcribe_check_poll_failed(cli_app, mock_lexiflow):
     mock_lexiflow.return_value.poll_transcription_status.return_value = None
+    mock_lexiflow.return_value.has_transcription_link.return_value = True
     cli_app.poutput = MagicMock()
 
     cli_app.onecmd("transcribe check -j 5")
@@ -1068,6 +1090,21 @@ def test_do_transcribe_check_no_provider(cli_app, mock_lexiflow):
     cli_app.poutput.assert_called_with(
         "Job 5 has no transcription in progress, "
         "or the provider poll failed."
+    )
+
+
+def test_do_transcribe_check_unlinked_job(cli_app, mock_lexiflow):
+    mock_lexiflow.return_value.poll_transcription_status.return_value = None
+    mock_lexiflow.return_value.has_transcription_link.return_value = False
+    cli_app.poutput = MagicMock()
+
+    cli_app.onecmd("transcribe check -j 5")
+
+    mock_lexiflow.return_value.fetch_transcript.assert_not_called()
+    cli_app.poutput.assert_called_with(
+        "Job 5 has no transcription linked to a provider. "
+        "Submit it with 'transcribe submit -j 5 -P <provider>' "
+        "or rerun 'process -j 5 ...'."
     )
 
 
@@ -1773,6 +1810,78 @@ def test_process_worker_submits_without_wait(cli_app, tmp_path):
     mock_service.close.assert_awaited_once()
     assert (pbs.parent / "metadata.json").exists()
     cli_app.poutput.assert_any_call(f"Submitted {audio} to revai: ext-job-1")
+
+
+def test_process_worker_auto_links_job_by_audio_path(cli_app, tmp_path):
+    notice, pbs, audio, template = _process_paths(tmp_path)
+    cli_app.poutput = MagicMock()
+    cli_app.app.find_job_id_for_file.return_value = 739
+    cli_app.app.submit_transcription = AsyncMock(return_value="ext-1")
+
+    mock_service = AsyncMock()
+    with patch("lexiflow.cli.MetadataExtractor") as mock_extractor_cls:
+        mock_extractor_cls.return_value.extract_all.return_value = {"A": "1"}
+        with patch(
+            "lexiflow.cli.get_service", return_value=mock_service
+        ) as mock_get_service:
+            with patch("lexiflow.cli.fill_template") as mock_fill:
+                mock_fill.return_value = tmp_path / "template_filled.docx"
+                cli_app._process_worker(
+                    audio,
+                    notice,
+                    pbs,
+                    template,
+                    pbs.parent,
+                    "revai",
+                    False,
+                    None,
+                )
+
+    cli_app.app.find_job_id_for_file.assert_called_once_with(audio)
+    cli_app.app.submit_transcription.assert_awaited_once_with(
+        739,
+        "revai",
+        additional_vocabulary=ANY,
+        file_path=audio,
+    )
+    mock_get_service.assert_not_called()
+    cli_app.poutput.assert_any_call(
+        "Linked submission to job 739 (audio path matched the job)."
+    )
+
+
+def test_process_worker_warns_when_no_job_can_be_linked(
+    cli_app, tmp_path
+):
+    notice, pbs, audio, template = _process_paths(tmp_path)
+    cli_app.poutput = MagicMock()
+    cli_app.app.find_job_id_for_file.return_value = None
+
+    mock_service = AsyncMock()
+    mock_service.submit_job.return_value = "ext-job-1"
+
+    with patch("lexiflow.cli.MetadataExtractor") as mock_extractor_cls:
+        mock_extractor_cls.return_value.extract_all.return_value = {"A": "1"}
+        with patch("lexiflow.cli.get_service", return_value=mock_service):
+            with patch("lexiflow.cli.fill_template") as mock_fill:
+                mock_fill.return_value = tmp_path / "template_filled.docx"
+                cli_app._process_worker(
+                    audio,
+                    notice,
+                    pbs,
+                    template,
+                    pbs.parent,
+                    "revai",
+                    False,
+                    None,
+                )
+
+    mock_service.submit_job.assert_called_once()
+    cli_app.poutput.assert_any_call(
+        f"Warning: no -j/--job_id given and no unique job matches {audio}; "
+        "this transcription will not be linked to a job and cannot be "
+        "fetched later with 'transcribe fetch -j'."
+    )
 
 
 def test_process_worker_with_template_fills_it(cli_app, tmp_path):

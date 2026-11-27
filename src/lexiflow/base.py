@@ -986,6 +986,28 @@ class LexiFlow:
         job = self._get_transcription_job(job_id)
         return Path(job["job_path"]).parent
 
+    def find_job_id_for_file(self, file_path: Path | str) -> Optional[int]:
+        """Return the id of the job whose ``job_path`` is ``file_path``.
+
+        Paths are compared after resolving, so a relative path supplied
+        from the job's directory still matches. Only a unique match is
+        returned: duplicate job rows sharing one file are ambiguous.
+        """
+        target = Path(file_path).resolve()
+        matches = [
+            job
+            for job in self.api.get_jobs()
+            if Path(job["job_path"]).resolve() == target
+        ]
+        if len(matches) == 1:
+            return matches[0]["id"]
+        return None
+
+    def has_transcription_link(self, job_id: int) -> bool:
+        """Whether the job has a provider/external_job_id recorded."""
+        job = self._get_transcription_job(job_id)
+        return bool(job.get("provider") and job.get("external_job_id"))
+
     def get_transcript_path(self, job_id: int) -> Path:
         """Where this job's fetched transcript is/would be written."""
         job = self._get_transcription_job(job_id)
@@ -1133,7 +1155,10 @@ class LexiFlow:
         external_job_id = job.get("external_job_id")
         if not provider or not external_job_id:
             raise ValueError(
-                f"Job {job_id} has no provider/external_job_id set"
+                f"Job {job_id} has no provider/external_job_id set. "
+                f"Submit it with 'transcribe submit -j {job_id} "
+                "-P <provider>' or rerun 'process' with "
+                f"-j {job_id}."
             )
 
         service = get_service(provider)

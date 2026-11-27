@@ -1130,6 +1130,82 @@ def test_get_job_directory_missing_job_raises(lexiflow):
         lexiflow.get_job_directory(999999)
 
 
+def test_find_job_id_for_file_matches_job_path(
+    lexiflow, test_base_dir
+):
+    job_id, job_file = _make_transcription_job(lexiflow, test_base_dir)
+
+    assert lexiflow.find_job_id_for_file(job_file) == job_id
+
+
+def test_find_job_id_for_file_normalizes_relative_path(
+    lexiflow, test_base_dir, monkeypatch
+):
+    job_id, job_file = _make_transcription_job(lexiflow, test_base_dir)
+    monkeypatch.chdir(job_file.parent)
+
+    assert lexiflow.find_job_id_for_file(Path(job_file.name)) == job_id
+
+
+def test_find_job_id_for_file_returns_none_when_no_match(
+    lexiflow, test_base_dir
+):
+    _make_transcription_job(lexiflow, test_base_dir)
+    other = test_base_dir / "not-a-job.mp3"
+    other.write_text("fake audio")
+
+    assert lexiflow.find_job_id_for_file(other) is None
+
+
+def test_find_job_id_for_file_returns_none_when_ambiguous(
+    lexiflow, test_base_dir
+):
+    job_id, job_file = _make_transcription_job(lexiflow, test_base_dir)
+    jobs = lexiflow.api.get_jobs(conditions={"id": [("=", job_id)]})
+    duplicate = {**jobs[0], "id": job_id + 1}
+
+    with patch.object(
+        lexiflow.api, "get_jobs", return_value=[jobs[0], duplicate]
+    ):
+        assert lexiflow.find_job_id_for_file(job_file) is None
+
+
+def test_has_transcription_link_true_when_provider_and_external_id(
+    lexiflow, test_base_dir
+):
+    job_id, _ = _make_transcription_job(
+        lexiflow,
+        test_base_dir,
+        provider="revai",
+        external_job_id="ext-123",
+    )
+
+    assert lexiflow.has_transcription_link(job_id) is True
+
+
+def test_has_transcription_link_false_without_provider(
+    lexiflow, test_base_dir
+):
+    job_id, _ = _make_transcription_job(lexiflow, test_base_dir)
+
+    assert lexiflow.has_transcription_link(job_id) is False
+
+
+def test_has_transcription_link_false_without_external_id(
+    lexiflow, test_base_dir
+):
+    job_id, _ = _make_transcription_job(
+        lexiflow, test_base_dir, provider="revai"
+    )
+
+    assert lexiflow.has_transcription_link(job_id) is False
+
+
+def test_has_transcription_link_missing_job_raises(lexiflow):
+    with pytest.raises(ValueError, match="No job found"):
+        lexiflow.has_transcription_link(999999)
+
+
 def test_poll_transcription_status_updates_job(lexiflow, test_base_dir):
     job_id, _ = _make_transcription_job(
         lexiflow,

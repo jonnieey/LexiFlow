@@ -1709,10 +1709,18 @@ class LexiFlowCMD(cmd2.Cmd):
             return
 
         if status is None:
-            self.poutput(
-                f"Job {args.job_id} has no transcription in progress, "
-                "or the provider poll failed."
-            )
+            if self.app.has_transcription_link(args.job_id):
+                self.poutput(
+                    f"Job {args.job_id} has no transcription in progress, "
+                    "or the provider poll failed."
+                )
+            else:
+                self.poutput(
+                    f"Job {args.job_id} has no transcription linked to a "
+                    "provider. Submit it with 'transcribe submit -j "
+                    f"{args.job_id} -P <provider>' or rerun 'process -j "
+                    f"{args.job_id} ...'."
+                )
         else:
             self.poutput(
                 f"Job {args.job_id} status: {normalize_status(status)}"
@@ -1749,10 +1757,18 @@ class LexiFlowCMD(cmd2.Cmd):
             return
 
         if status is None:
-            self.poutput(
-                f"Job {args.job_id} has no transcription in progress, "
-                "or the provider poll failed."
-            )
+            if self.app.has_transcription_link(args.job_id):
+                self.poutput(
+                    f"Job {args.job_id} has no transcription in progress, "
+                    "or the provider poll failed."
+                )
+            else:
+                self.poutput(
+                    f"Job {args.job_id} has no transcription linked to a "
+                    "provider. Submit it with 'transcribe submit -j "
+                    f"{args.job_id} -P <provider>' or rerun 'process -j "
+                    f"{args.job_id} ...'."
+                )
             return
 
         if normalize_status(status) not in TRANSCRIPTION_READY_STATUSES:
@@ -2238,6 +2254,22 @@ class LexiFlowCMD(cmd2.Cmd):
             job_id,
             wait,
         )
+        if job_id is None:
+            job_id = await asyncio.to_thread(
+                self.app.find_job_id_for_file, audio_path
+            )
+            if job_id is not None:
+                self.poutput(
+                    f"Linked submission to job {job_id} "
+                    "(audio path matched the job)."
+                )
+            else:
+                self.poutput(
+                    "Warning: no -j/--job_id given and no unique job "
+                    f"matches {audio_path}; this transcription will not "
+                    "be linked to a job and cannot be fetched later with "
+                    "'transcribe fetch -j'."
+                )
         if job_id is not None:
             external_id = await self.app.submit_transcription(
                 job_id,
