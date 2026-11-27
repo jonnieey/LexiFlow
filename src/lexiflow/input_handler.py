@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 from prompt_toolkit import prompt
+from prompt_toolkit.enums import EditingMode
 from prompt_toolkit.styles import Style
 
 from lexiflow.utils import (
@@ -33,6 +34,16 @@ class CLIInputHandler:
         self.app_config = app_config
         self.show_clients_func = show_clients_func
 
+    def _prompt(self, *args, **kwargs):
+        mode = getattr(self.app_config, "edit_mode", "emacs") or "emacs"
+        kwargs.setdefault(
+            "editing_mode",
+            EditingMode.VI
+            if str(mode).lower() == "vi"
+            else EditingMode.EMACS,
+        )
+        return prompt(*args, **kwargs)
+
     def get_job_info(self, args: Any, job_file: Path) -> Dict[str, Any]:
         tmp_args = copy.copy(args)
 
@@ -49,7 +60,7 @@ class CLIInputHandler:
                 ("class:space", "  "),
             ]
             client_id = int(
-                prompt(
+                self._prompt(
                     message,
                     style=style,
                     validator=positive_number_validator,
@@ -62,7 +73,7 @@ class CLIInputHandler:
                 ("class:prompt", "Enter job number:"),
                 ("class:space", "  "),
             ]
-            job_number = extract_job_number(str(job_file)) or prompt(
+            job_number = extract_job_number(str(job_file)) or self._prompt(
                 message, style=style
             )
             tmp_args.job_number = job_number
@@ -72,7 +83,7 @@ class CLIInputHandler:
                 ("class:prompt", f"Enter date received [{date_format}]:"),
                 ("class:space", "  "),
             ]
-            date_received = prompt(
+            date_received = self._prompt(
                 message,
                 style=style,
                 default=str(datetime.now().strftime(date_format)),
@@ -84,7 +95,7 @@ class CLIInputHandler:
                 ("class:prompt", f"Enter date due [{date_format}]:"),
                 ("class:space", "  "),
             ]
-            date_due = prompt(
+            date_due = self._prompt(
                 message,
                 style=style,
                 default=month_day_to_date(extract_date_due(str(job_file))),
@@ -119,7 +130,7 @@ class CLIInputHandler:
                 ),
                 ("class:space", "  "),
             ]
-            work_on_file = prompt(
+            work_on_file = self._prompt(
                 message,
                 style=style,
                 validator=yes_no_validator,
@@ -133,7 +144,7 @@ class CLIInputHandler:
                 ("class:prompt", "Enter job type:"),
                 ("class:space", "  "),
             ]
-            job_type = prompt(
+            job_type = self._prompt(
                 message, style=style, validator=job_type_validator
             )
             tmp_args.job_type = job_type
@@ -143,7 +154,7 @@ class CLIInputHandler:
                 ("class:prompt", "Enter quantity:"),
                 ("class:space", "  "),
             ]
-            quantity = prompt(
+            quantity = self._prompt(
                 message, style=style, default=str(total_quantity)
             )
             tmp_args.quantity = quantity
@@ -153,7 +164,7 @@ class CLIInputHandler:
                 ("class:prompt", "Enter job template:"),
                 ("class:space", "  "),
             ]
-            job_template = prompt(
+            job_template = self._prompt(
                 message, style=style, validator=template_validator
             )
             tmp_args.job_template = job_template
@@ -162,7 +173,7 @@ class CLIInputHandler:
                 ("class:prompt", "Enter note:"),
                 ("class:space", "  "),
             ]
-            note = prompt(message, style=style, default="")
+            note = self._prompt(message, style=style, default="")
             tmp_args.notes = note
 
         return {
@@ -183,14 +194,14 @@ class CLIInputHandler:
                 ("class:prompt", "Enter client name:"),
                 ("class:space", "  "),
             ]
-            name = prompt(message, style=style)
+            name = self._prompt(message, style=style)
 
         if not email:
             message = [
                 ("class:prompt", "Enter client email:"),
                 ("class:space", "  "),
             ]
-            email = prompt(message, style=style)
+            email = self._prompt(message, style=style)
 
         return {"name": name, "email": email}
 
@@ -202,7 +213,9 @@ class CLIInputHandler:
             ("class:prompt", "Enter cutoff file path:"),
             ("class:space", "  "),
         ]
-        file_path_str = prompt(message, style=style, validator=file_validator)
+        file_path_str = self._prompt(
+            message, style=style, validator=file_validator
+        )
         return Path(file_path_str)
 
     def get_job_file_path(self, args: Any) -> Path:
@@ -213,5 +226,7 @@ class CLIInputHandler:
             ("class:prompt", "Enter job file path:"),
             ("class:space", "  "),
         ]
-        file_path_str = prompt(message, style=style, validator=file_validator)
+        file_path_str = self._prompt(
+            message, style=style, validator=file_validator
+        )
         return Path(file_path_str)

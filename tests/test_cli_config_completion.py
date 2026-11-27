@@ -29,7 +29,11 @@ def _fake_cmd():
 def _value(key, text=""):
     line = f"config set {key} {text}"
     return cli._complete_config_value(
-        _fake_cmd(), text, line, len(line) - len(text), len(line),
+        _fake_cmd(),
+        text,
+        line,
+        len(line) - len(text),
+        len(line),
         arg_tokens={"key": [key], "value": [text]},
     )
 
@@ -45,7 +49,9 @@ def test_key_choices_list_every_configurable_key_with_current_value(manager):
 
 def test_parser_wires_completion():
     key_action, value_action = [
-        a for a in cli.config_set_parser._actions if a.dest in ("key", "value")
+        a
+        for a in cli.config_set_parser._actions
+        if a.dest in ("key", "value")
     ]
     assert key_action.get_choices_callable() is not None
     assert value_action.get_choices_callable() is not None
@@ -55,10 +61,16 @@ def test_value_pdf_backend(manager):
     assert _value("pdf_backend") == ["auto", *BACKEND_PRIORITY]
 
 
+def test_value_edit_mode(manager):
+    assert _value("edit_mode") == ["emacs", "vi"]
+
+
 def test_value_invoice_theme(manager):
     from lexiflow.utils import invoice_template_themes
 
-    assert sorted(_value("invoice_theme")) == sorted(invoice_template_themes())
+    assert sorted(_value("invoice_theme")) == sorted(
+        invoice_template_themes()
+    )
 
 
 def test_value_currency(manager):
@@ -90,8 +102,9 @@ def test_value_other_key_suggests_current_value(manager):
 
 # --- end-to-end through cmd2's completion machinery ----------------------
 
-from cmd2.rl_utils import readline  # noqa: E402
 from unittest.mock import patch  # noqa: E402
+
+from cmd2.rl_utils import readline  # noqa: E402
 
 from lexiflow.models import Config  # noqa: E402
 
@@ -99,7 +112,9 @@ from lexiflow.models import Config  # noqa: E402
 @pytest.fixture
 def app(tmp_path, manager):
     config = Config(
-        base_dir=str(tmp_path), date_format="%Y-%m-%d", invoice_theme="default"
+        base_dir=str(tmp_path),
+        date_format="%Y-%m-%d",
+        invoice_theme="default",
     )
     with patch("lexiflow.cli.LexiFlow", autospec=True) as mock:
         mock.return_value.config = config
@@ -112,9 +127,11 @@ def app(tmp_path, manager):
 def _complete(app, line):
     text = line.split(" ")[-1]
     begidx, endidx = len(line) - len(text), len(line)
-    with patch.object(readline, "get_line_buffer", lambda: line), patch.object(
-        readline, "get_begidx", lambda: begidx
-    ), patch.object(readline, "get_endidx", lambda: endidx):
+    with patch.object(
+        readline, "get_line_buffer", lambda: line
+    ), patch.object(readline, "get_begidx", lambda: begidx), patch.object(
+        readline, "get_endidx", lambda: endidx
+    ):
         app.complete(text, 0)
     return app.completion_matches
 

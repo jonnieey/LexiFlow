@@ -3,14 +3,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 import yaml
-from pydantic import BaseModel, Field, root_validator
+from pydantic import BaseModel, Field, field_validator, root_validator
 from sqlalchemy import DDL, CheckConstraint, ForeignKey, String, event
-from sqlalchemy.orm import (
-    DeclarativeBase,
-    Mapped,
-    mapped_column,
-    relationship,
-)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class Base(DeclarativeBase):
@@ -273,9 +268,20 @@ class Config(YAMLBase):
     invoice_currency: str = "USD"
     # PDF rendering backend ("auto" = first available)
     pdf_backend: str = "auto"
+    # Readline editing mode for the CLI REPL ("emacs" or "vi")
+    edit_mode: str = "emacs"
     # LegatoFlow settings (secrets such as API keys come from env vars only).
     # None = unset in file; Settings falls back to env var, then its default.
     ai_model: Optional[str] = None
+
+    @field_validator("edit_mode")
+    @classmethod
+    def validate_edit_mode(cls, v: str) -> str:
+        mode = str(v or "emacs").lower()
+        if mode not in ("emacs", "vi"):
+            raise ValueError("edit_mode must be 'emacs' or 'vi'")
+        return mode
+
     # Name of the env var holding the AI API key (None = OPENAI_API_KEY)
     ai_api_key_env: Optional[str] = None
     base_url: Optional[str] = None

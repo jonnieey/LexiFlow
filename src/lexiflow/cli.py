@@ -27,7 +27,6 @@ from lexiflow.config import (
 from lexiflow.extractor import MetadataExtractor, fill_template
 from lexiflow.input_handler import CLIInputHandler
 from lexiflow.pdf import BACKEND_PRIORITY, PDFRenderer, not_installed_message
-from lexiflow.utils.currency import CURRENCY_SYMBOLS
 from lexiflow.services import get_service
 from lexiflow.utils import (
     invoice_template_themes,
@@ -40,8 +39,9 @@ from lexiflow.utils import (
     process_metadata_to_vocabulary,
     yes_no_validator,
 )
-from lexiflow.utils.docx_utils import generate_cutoff_list_from_docx
 from lexiflow.utils.background import spawn_background_worker
+from lexiflow.utils.currency import CURRENCY_SYMBOLS
+from lexiflow.utils.docx_utils import generate_cutoff_list_from_docx
 from lexiflow.view import LexiFlowView
 
 logger = logging.getLogger(__name__)
@@ -427,13 +427,19 @@ config_show_parser = config_subparsers.add_parser(
     "show", help="show current configuration"
 )
 
-_PATH_CONFIG_KEYS = {"base_dir", "notebooklm_prompt_file", "notebooklm_storage_path"}
+_PATH_CONFIG_KEYS = {
+    "base_dir",
+    "notebooklm_prompt_file",
+    "notebooklm_storage_path",
+}
 
 
 def _complete_config_key(cmd) -> List[cmd2.CompletionItem]:
     """'config set <TAB>': every configurable key with its current value."""
     return [
-        cmd2.CompletionItem(key, "" if (v := config_manager.get(key)) is None else str(v))
+        cmd2.CompletionItem(
+            key, "" if (v := config_manager.get(key)) is None else str(v)
+        )
         for key in configurable_keys()
     ]
 
@@ -447,6 +453,8 @@ def _complete_config_value(
         return cmd.path_complete(text, line, begidx, endidx)
     if key == "pdf_backend":
         choices = ["auto", *BACKEND_PRIORITY]
+    elif key == "edit_mode":
+        choices = ["emacs", "vi"]
     elif key == "invoice_theme":
         choices = invoice_template_themes()
     elif key in ("display_currency", "invoice_currency"):
@@ -486,9 +494,7 @@ extract_parser.add_argument(
 extract_parser.add_argument(
     "-n", "--notice", type=Path, help="Path to notice PDF"
 )
-extract_parser.add_argument(
-    "-p", "--pbs", type=Path, help="Path to PBS PDF"
-)
+extract_parser.add_argument("-p", "--pbs", type=Path, help="Path to PBS PDF")
 extract_parser.add_argument(
     "-o",
     "--output",
@@ -568,7 +574,9 @@ process_parser.add_argument(
 class LexiFlowCMD(cmd2.Cmd):
     prompt = "(lexiflow) "
 
-    def __init__(self, app: None = None, history=True, alias=True, one_shot=False):
+    def __init__(
+        self, app: None = None, history=True, alias=True, one_shot=False
+    ):
         self.app = app or LexiFlow()
         self.one_shot = one_shot
 
@@ -605,6 +613,16 @@ class LexiFlowCMD(cmd2.Cmd):
                 choices=available,
             )
         )
+        self.add_settable(
+            cmd2.Settable(
+                "edit_mode",
+                str,
+                "Readline editing mode (emacs or vi)",
+                self,
+                choices=["emacs", "vi"],
+            )
+        )
+        self._apply_edit_mode(getattr(self.app.config, "edit_mode", "emacs"))
 
         self.input_handler = CLIInputHandler(
             self.app.config, self.show_clients
@@ -639,6 +657,48 @@ class LexiFlowCMD(cmd2.Cmd):
         else:
             PDFRenderer.set_default_backend(name)
         self._update_prompt()
+
+    @property
+    def edit_mode(self) -> str:
+        """Current readline editing mode."""
+        return getattr(self.app.config, "edit_mode", "emacs") or "emacs"
+
+    @edit_mode.setter
+    def edit_mode(self, mode: str) -> None:
+        """Apply readline editing mode for the CLI REPL."""
+        self._apply_edit_mode(mode)
+
+    def _apply_edit_mode(self, mode: str) -> None:
+        """Set readline editing mode (emacs or vi) if readline is available."""
+        mode = (mode or "emacs").lower()
+        if mode not in ("emacs", "vi"):
+            self.poutput(
+                f"Unsupported edit_mode '{mode}'. Use 'emacs' or 'vi'."
+            )
+            return
+        try:
+            from cmd2 import rl_utils
+
+            if rl_utils.rl_type == rl_utils.RlType.NONE:
+                return
+            rl_utils.readline.parse_and_bind(f"set editing-mode {mode}")
+        except Exception as e:
+            logger.debug(
+                "Failed to set readline editing mode %s: %s", mode, e
+            )
+
+    def _pt_prompt(self, *args, **kwargs):
+        """prompt_toolkit prompt that respects configured edit_mode."""
+        from prompt_toolkit.enums import EditingMode
+
+        mode = getattr(self.app.config, "edit_mode", "emacs") or "emacs"
+        kwargs.setdefault(
+            "editing_mode",
+            EditingMode.VI
+            if str(mode).lower() == "vi"
+            else EditingMode.EMACS,
+        )
+        return prompt(*args, **kwargs)
 
     def _apply_pdf_backend(self, name: str) -> None:
         """Use a newly configured backend now, if it is installed."""
@@ -977,7 +1037,7 @@ class LexiFlowCMD(cmd2.Cmd):
                 ]
 
                 client_id = int(
-                    prompt(
+                    self._pt_prompt(
                         message,
                         style=style,
                         validator=positive_number_validator,
@@ -1005,7 +1065,7 @@ class LexiFlowCMD(cmd2.Cmd):
                 ("class:space", "  "),
             ]
 
-            cutoff_idx = prompt(
+            cutoff_idx = self._pt_prompt(
                 message,
                 style=style,
                 validator=positive_number_validator,
@@ -1192,7 +1252,7 @@ class LexiFlowCMD(cmd2.Cmd):
                 ("class:space", "  "),
             ]
 
-            to_delete = prompt(
+            to_delete = self._pt_prompt(
                 message,
                 style=style,
                 validator=yes_no_validator,
@@ -1217,7 +1277,7 @@ class LexiFlowCMD(cmd2.Cmd):
                     ("class:space", "  "),
                 ]
 
-                to_delete = prompt(
+                to_delete = self._pt_prompt(
                     message,
                     style=style,
                     validator=yes_no_validator,
@@ -1238,7 +1298,7 @@ class LexiFlowCMD(cmd2.Cmd):
                         ("class:space", "  "),
                     ]
 
-                    confirm_delete = prompt(message, style=style)
+                    confirm_delete = self._pt_prompt(message, style=style)
 
                     if confirm_delete == client_name:
                         self.app.delete_clients(
@@ -1289,7 +1349,7 @@ class LexiFlowCMD(cmd2.Cmd):
                 ("class:space", "  "),
             ]
 
-            confirm_delete = prompt(
+            confirm_delete = self._pt_prompt(
                 message,
                 style=style,
                 validator=yes_no_validator,
@@ -1312,7 +1372,7 @@ class LexiFlowCMD(cmd2.Cmd):
                     ("class:space", "  "),
                 ]
 
-                confirm_delete = prompt(
+                confirm_delete = self._pt_prompt(
                     message,
                     style=style,
                     validator=yes_no_validator,
@@ -1369,7 +1429,7 @@ class LexiFlowCMD(cmd2.Cmd):
             ]
 
             client_id = int(
-                prompt(
+                self._pt_prompt(
                     message, style=style, validator=positive_number_validator
                 )
             )
@@ -1408,7 +1468,7 @@ class LexiFlowCMD(cmd2.Cmd):
                 ("class:space", "  "),
             ]
 
-            cutoff_idx = prompt(
+            cutoff_idx = self._pt_prompt(
                 message,
                 style=style,
                 validator=positive_number_validator,
@@ -1554,7 +1614,7 @@ class LexiFlowCMD(cmd2.Cmd):
                 ("class:space", "  "),
             ]
 
-            confirm_delete = prompt(
+            confirm_delete = self._pt_prompt(
                 message,
                 style=style,
                 validator=yes_no_validator,
@@ -1612,7 +1672,7 @@ class LexiFlowCMD(cmd2.Cmd):
 
         try:
             selection = int(
-                prompt("Enter the number of the backup to restore: ")
+                self._pt_prompt("Enter the number of the backup to restore: ")
             )
             if 1 <= selection <= len(backups):
                 backup_to_restore = backups[selection - 1]
@@ -1827,9 +1887,13 @@ class LexiFlowCMD(cmd2.Cmd):
     def config_show(self, args: Namespace):
         config_data = config_manager.config_data
         if not config_data:
-            self.poutput(f"No configuration found at {config_manager.config_file}.")
+            self.poutput(
+                f"No configuration found at {config_manager.config_file}."
+            )
         else:
-            self.poutput(f"Current configuration ({config_manager.config_file}):")
+            self.poutput(
+                f"Current configuration ({config_manager.config_file}):"
+            )
             for key, value in config_data.items():
                 self.poutput(f"  {key}: {_mask_secret(key, value)}")
 
@@ -1839,7 +1903,9 @@ class LexiFlowCMD(cmd2.Cmd):
 
         ai_key_env = ai_api_key_env_name(config_manager)
         self.poutput("Secrets (environment variables):")
-        self.poutput(f"  AI key: {ai_key_env} (ai_api_key_env): {_shown(ai_key_env)}")
+        self.poutput(
+            f"  AI key: {ai_key_env} (ai_api_key_env): {_shown(ai_key_env)}"
+        )
         for key in sorted(SECRET_KEYS - {DEFAULT_AI_API_KEY_ENV}):
             self.poutput(f"  {key}: {_shown(key)}")
 
@@ -1856,8 +1922,11 @@ class LexiFlowCMD(cmd2.Cmd):
         if Path(config_manager.config_file) == Path(self.app.CONFIG_FILE):
             self.app.config = self.app._load_config()
         self.poutput(f"Set {args.key} = {_mask_secret(args.key, args.value)}")
-        if args.key.lower() == "pdf_backend":
+        key = args.key.lower()
+        if key == "pdf_backend":
             self._apply_pdf_backend(args.value)
+        elif key == "edit_mode":
+            self._apply_edit_mode(args.value)
 
     config_set_parser.set_defaults(func=config_set)
 
@@ -1895,7 +1964,9 @@ class LexiFlowCMD(cmd2.Cmd):
                 self.poutput("Error: select at least one of notice or PBS.")
                 return None
 
-        output_path = args.output or ((pbs or notice).parent / "metadata.json")
+        output_path = args.output or (
+            (pbs or notice).parent / "metadata.json"
+        )
         try:
             extractor = MetadataExtractor()
             metadata = extractor.extract_all(notice, pbs)
@@ -1962,7 +2033,7 @@ class LexiFlowCMD(cmd2.Cmd):
                     ),
                     ("class:space", "  "),
                 ]
-                reuse = prompt(
+                reuse = self._pt_prompt(
                     message, style=style, validator=yes_no_validator
                 )
                 if reuse.lower().startswith("y"):
@@ -1984,7 +2055,9 @@ class LexiFlowCMD(cmd2.Cmd):
                     )
                     return
                 metadata = self.extract(
-                    Namespace(job_id=None, notice=notice, pbs=pbs, output=None)
+                    Namespace(
+                        job_id=None, notice=notice, pbs=pbs, output=None
+                    )
                 )
                 if metadata is None:
                     return
@@ -2114,9 +2187,16 @@ class LexiFlowCMD(cmd2.Cmd):
     process_parser.set_defaults(func=process)
 
     def _process_payload(self, worker_args: tuple) -> dict:
-        (audio, notice, pbs, template, output_dir, provider, wait, job_id) = (
-            worker_args
-        )
+        (
+            audio,
+            notice,
+            pbs,
+            template,
+            output_dir,
+            provider,
+            wait,
+            job_id,
+        ) = worker_args
         return {
             "kind": "process",
             "args": {
@@ -2164,7 +2244,9 @@ class LexiFlowCMD(cmd2.Cmd):
             except OSError:
                 pass
             return False
-        logger.debug("spawned background worker pid=%s log=%s", proc.pid, log_path)
+        logger.debug(
+            "spawned background worker pid=%s log=%s", proc.pid, log_path
+        )
         self.poutput(
             f"Started background process {proc.pid} -- logs: {log_path}"
         )
@@ -2278,7 +2360,9 @@ class LexiFlowCMD(cmd2.Cmd):
                 file_path=audio_path,
             )
             logger.debug("process transcribe: external id %s", external_id)
-            self.poutput(f"Submitted {audio_path} to {provider}: {external_id}")
+            self.poutput(
+                f"Submitted {audio_path} to {provider}: {external_id}"
+            )
             if wait:
                 await self._wait_for_job_transcription(job_id, metadata)
             return
@@ -2289,7 +2373,9 @@ class LexiFlowCMD(cmd2.Cmd):
                 audio_path, additional_vocabulary=vocabulary
             )
             logger.debug("process transcribe: external id %s", external_id)
-            self.poutput(f"Submitted {audio_path} to {provider}: {external_id}")
+            self.poutput(
+                f"Submitted {audio_path} to {provider}: {external_id}"
+            )
 
             if not wait:
                 return
@@ -2355,7 +2441,9 @@ class LexiFlowCMD(cmd2.Cmd):
         label: str,
         exclude: set = frozenset(),
     ) -> Optional[Path]:
-        candidates = list_candidate_files(directory, extensions, exclude=exclude)
+        candidates = list_candidate_files(
+            directory, extensions, exclude=exclude
+        )
         if not candidates:
             self.poutput(f"No {label} candidates found in {directory}")
             return None
@@ -2365,7 +2453,9 @@ class LexiFlowCMD(cmd2.Cmd):
             self.poutput(f"{i + 1}: {path.name}")
 
         try:
-            selection = int(prompt(f"Enter the number of the {label}: "))
+            selection = int(
+                self._pt_prompt(f"Enter the number of the {label}: ")
+            )
         except ValueError:
             self.poutput("Invalid input. Please enter a number.")
             return None
@@ -2386,7 +2476,9 @@ class LexiFlowCMD(cmd2.Cmd):
         """Like _prompt_pick_file, but lets the user skip (0) since this
         file is one of an and/or pair -- neither notice nor PBS alone is
         mandatory, only at least one of the two."""
-        candidates = list_candidate_files(directory, extensions, exclude=exclude)
+        candidates = list_candidate_files(
+            directory, extensions, exclude=exclude
+        )
         if not candidates:
             self.poutput(f"No {label} candidates found in {directory}")
             return None
@@ -2397,7 +2489,9 @@ class LexiFlowCMD(cmd2.Cmd):
             self.poutput(f"{i + 1}: {path.name}")
 
         try:
-            selection = int(prompt(f"Enter the number of the {label}: "))
+            selection = int(
+                self._pt_prompt(f"Enter the number of the {label}: ")
+            )
         except ValueError:
             self.poutput("Invalid input. Please enter a number.")
             return None
@@ -2412,7 +2506,7 @@ class LexiFlowCMD(cmd2.Cmd):
 
     def _prompt_pick_job_id(self) -> Optional[int]:
         try:
-            job_id = int(prompt("Enter job ID: "))
+            job_id = int(self._pt_prompt("Enter job ID: "))
         except ValueError:
             self.poutput("Invalid input. Please enter a number.")
             return None
@@ -2447,7 +2541,9 @@ class LexiFlowCMD(cmd2.Cmd):
             self.poutput(f"{i + 1}: {provider}")
 
         try:
-            selection = int(prompt("Enter the number of the provider: "))
+            selection = int(
+                self._pt_prompt("Enter the number of the provider: ")
+            )
         except ValueError:
             self.poutput("Invalid input. Please enter a number.")
             return None
